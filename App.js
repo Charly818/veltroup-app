@@ -3,7 +3,7 @@ import { AppState, Linking, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import HTML from './html';
-import { readHealth } from './health';
+import { readHealth, watchHealth } from './health';
 import { startTips, loadPrices, buyTip, SKUS } from './iap';
 
 // Widgets and alternate icons are optional extras: load them lazily so a failure
@@ -30,10 +30,20 @@ export default function App() {
       web.current?.injectJavaScript(`window.healthError(${JSON.stringify(String(e.message || e))});true;`);
     }
   }, []);
+  // Debounced so a burst of Health changes triggers one read.
+  const timer = useRef(null);
+  const soon = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(sync, 1500);
+  }, [sync]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && sync());
-    return () => sub.remove();
-  }, [sync]);
+    // Refresh every minute while the app is on screen, and whenever Health reports new data.
+    const tick = setInterval(() => { if (AppState.currentState === 'active') sync(); }, 60000);
+    let stop = () => {};
+    const t = setTimeout(() => { try { stop = watchHealth(soon); } catch {} }, 3000);
+    return () => { sub.remove(); clearInterval(tick); clearTimeout(t); stop(); };
+  }, [sync, soon]);
   const call = (fn, v) => web.current?.injectJavaScript(`window.${fn}(${JSON.stringify(v)});true;`);
   useEffect(() => startTips((r) => call('tipResult', r)), []);
   const onMessage = async (e) => {

@@ -1,6 +1,6 @@
 import {
   isHealthDataAvailable, requestAuthorization,
-  queryStatisticsCollectionForQuantity, queryWorkoutSamples,
+  queryStatisticsCollectionForQuantity, queryWorkoutSamples, subscribeToChanges,
 } from '@kingstinct/react-native-healthkit';
 
 const Q = 'HKQuantityTypeIdentifier';
@@ -37,4 +37,15 @@ export async function readHealth() {
   const workouts = await queryWorkoutSamples({ limit: 0, filter: { date: { startDate: start, endDate: now } } });
   for (const w of workouts) { const d = day(w.startDate); d.w = (d.w || 0) + 1; }
   return days;
+}
+
+// Live updates: HealthKit observer queries call cb whenever new energy, food,
+// weight or workout data lands in Health. Returns a function that stops them.
+const WATCH = ['ActiveEnergyBurned', 'BasalEnergyBurned', 'DietaryEnergyConsumed', 'BodyMass'];
+export function watchHealth(cb) {
+  const subs = [];
+  for (const id of [...WATCH.map((t) => Q + t), 'HKWorkoutTypeIdentifier']) {
+    try { subs.push(subscribeToChanges(id, () => cb())); } catch {}
+  }
+  return () => subs.forEach((s) => { try { s.remove(); } catch {} });
 }
