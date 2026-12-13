@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { WebView } from 'react-native-webview';
+import HTML from './html';
+import { readHealth } from './health';
+import { startTips, loadPrices, buyTip, SKUS } from './iap';
+
+// Widgets and alternate icons are optional extras: load them lazily so a failure
+// in either native module can never stop the main screen from showing.
+// Temporarily switched off while the launch crash is investigated (full version saved separately).
+function getWidgets() {
+  return [];
+}
+async function setIcon() {
+  throw new Error('alternate icons are disabled in this build');
+}
+let lastError = '';
+
+export default function App() {
+  const [err, setErr] = useState('');
+  const web = useRef(null);
+  const ready = useRef(false);
+  const sync = useCallback(async () => {
+    if (!ready.current) return;
+    try {
+      const data = await readHealth();
+      web.current?.injectJavaScript(`window.healthApply(${JSON.stringify(data)});true;`);
+    } catch (e) {
+      web.current?.injectJavaScript(`window.healthError(${JSON.stringify(String(e.message || e))});true;`);
+    }
+  }, []);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && sync());
+    return () => sub.remove();
+  }, [sync]);
+  const call = (fn, v) => web.current?.injectJavaScript(`window.${fn}(${JSON.stringify(v)});true;`);
+  useEffect(() => startTips((r) => call('tipResult', r)), []);
+  const onMessage = async (e) => {
+    const msg = e.nativeEvent.data;
+    if (msg === 'sync') return sync();
+    if (msg.startsWith('err:')) { setErr(msg.slice(4)); return; }
+    if (msg.startsWith('w:')) {
+      // Summary for the home-screen widgets.
+      try {
+        const data = JSON.parse(msg.slice(2));
+        for (const w of getWidgets()) {
+          try { w.updateSnapshot(data); } catch (e) { lastError = 'widget update: ' + String(e?.message || e); }
+        }
+      } catch {}
+      return;
+    }
+    if (msg.startsWith('icon:')) {
+      const name = msg.slice(5);
+      try {
+        await setIcon(name === 'default' ? null : name);
+        call('iconResult', name);
+      } catch { call('iconResult', null); }
+      return;
+    }
+    if (SKUS.includes(msg)) {
+      try { await buyTip(msg); } catch (err) { call('tipResult', err.code === 'user-cancelled' ? 'cancel' : 'fail'); }
+    }
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <StatusBar style="light" />
+      <WebView
+        ref={web}
+        source={{ html: HTML, baseUrl: 'https://localhost' }}
+        originWhitelist={['*']}
+        style={{ backgroundColor: '#000' }}
+        domStorageEnabled
+        bounces={false}
+        scrollEnabled
+        allowsLinkPreview={false}
+        setBuiltInZoomControls={false}
+        textZoom={100}
+        contentInsetAdjustmentBehavior="never"
+        onLoadEnd={() => { ready.current = true; sync(); loadPrices().then((p) => call('tipPrices', p)).catch(() => {}); }}
+        onMessage={onMessage}
+        onShouldStartLoadWithRequest={(r) => {
+          if (r.url.startsWith('https://localhost') || r.url === 'about:blank') return true;
+          Linking.openURL(r.url);
+          return false;
+        }}
+        injectedJavaScriptBeforeContentLoaded={"window.onerror=function(m,s,l){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage('err:'+m+' @'+l)};true;"}
+        onContentProcessDidTerminate={() => web.current?.reload()}
+        onError={(e) => setErr('WebView: ' + (e.nativeEvent?.description || 'load error'))}
+      />
+      {__DEV__ && err ? (
+        <Text selectable onPress={() => setErr('')} style={{ position: 'absolute', left: 16, right: 16, bottom: 110, color: '#FF6B8B', backgroundColor: '#1C1C1E', padding: 12, borderRadius: 12, fontSize: 12 }}>
+          {err + (lastError ? '\n' + lastError : '')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}

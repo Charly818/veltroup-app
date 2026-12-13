@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "VeltroUp",
+    "slug": "veltroup",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.veltroup.tracker",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "VeltroUp читає енергію, харчування, тренування та вагу, щоб показати ваш баланс калорій.",
+          "NSHealthUpdateUsageDescription": "VeltroUp не записує дані в Health. Дозвіл потрібен лише для сумісності з HealthKit.",
+          "background": false
+        }
+      ],
+      "expo-status-bar",
+      "expo-iap"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "67a90637-d6f2-4b9e-8c5e-112a8393a257"
+      }
+    },
+    "owner": "ch4r1y"
+  }
+}
