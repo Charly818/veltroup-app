@@ -4,6 +4,8 @@ on:
   push:
     branches: [claude/project-thread-1baxcg]
     paths: ['shiftbook/**', '.github/workflows/shiftbook-apk.yml']
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -30,3 +32,9 @@ jobs:
         with:
           name: Shiftbook-apk
           path: Shiftbook.apk
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=shiftbook-apk-${{ github.run_number }}
+          gh release create "$tag" ../Shiftbook.apk --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease --title "Shiftbook APK ${{ github.run_number }}" --notes "Android APK"
