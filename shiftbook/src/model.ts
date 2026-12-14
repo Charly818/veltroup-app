@@ -9,11 +9,11 @@ export type Settings = {
   currency: string; lang: 'auto' | 'uk' | 'en';
   otEnabled: boolean; otAfter: number; otMult: number;
   weekendEnabled: boolean; weekendMult: number;
-  rounding: number; goal: number;
+  rounding: number; goal: number; timer: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   currency: '₴', lang: 'auto', otEnabled: false, otAfter: 8, otMult: 1.5,
-  weekendEnabled: false, weekendMult: 1.5, rounding: 0, goal: 0,
+  weekendEnabled: false, weekendMult: 1.5, rounding: 0, goal: 0, timer: false,
 };
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

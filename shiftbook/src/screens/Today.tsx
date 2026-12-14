@@ -83,6 +83,9 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
         <Text style={st.h1}>{t.today}</Text>
       </View>
 
+      {!settings.timer && !active ? (
+        <Btn icon="add-circle" title={t.quickAdd} onPress={() => onEdit({ day: now })} style={{ height: 64 }} />
+      ) : (
       <LinearGradient colors={active ? (live!.onBreak ? ['#2A2410', '#15171D'] : ['#10291F', '#15171D']) : ['#1C1F27', '#15171D']}
         style={st.timer}>
         <View style={st.pillRow}>
@@ -124,6 +127,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
           <Btn icon="play" title={t.start} color={C.money} onPress={start} />
         )}
       </LinearGradient>
+      )}
 
       {settings.goal > 0 && (
         <Card>
