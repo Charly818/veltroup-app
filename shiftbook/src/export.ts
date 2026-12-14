@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
+import { cloudDownload } from './cloud';
 import { T } from './i18n';
 import { calcAll, dayKey, hhmm, Rate, Settings, Shift } from './model';
 
@@ -20,6 +21,7 @@ export async function exportCsv(list: Shift[], all: Shift[], rates: Rate[], st: 
   const csv = '﻿' + [t.csvHeader.split(';').join(sep), ...rows].join('\r\n');
   const file = `shiftbook-${name}.csv`;
   if (Platform.OS === 'web') {
+    if (await cloudDownload(file, csv)) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = file; a.click();

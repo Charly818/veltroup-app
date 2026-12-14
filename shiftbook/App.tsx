@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditTarget, ShiftEditor } from './src/components/ShiftEditor';
-import { tap } from './src/components/ui';
+import { ConfirmHost, tap } from './src/components/ui';
 import { Journal } from './src/screens/Journal';
 import { Rates } from './src/screens/Rates';
 import { Settings } from './src/screens/Settings';
@@ -61,6 +61,7 @@ function Main() {
         </View>
       )}
       <ShiftEditor target={edit} onClose={() => setEdit(null)} />
+      <ConfirmHost />
     </View>
   );
 }
