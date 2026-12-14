@@ -1,0 +1,32 @@
+name: Shiftbook iOS build to TestFlight
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: shiftbook
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build (local on this Mac, uses EAS credentials)
+        run: npx -y eas-cli@latest build -p ios --profile production --local --non-interactive --output app.ipa
+      - name: Submit to TestFlight
+        run: npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shiftbook-ipa
+          path: shiftbook/app.ipa
+          if-no-files-found: ignore
