@@ -7,16 +7,41 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0B0C10",
-    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#0B0C10" },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B0C10"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.ch4r1y.shiftbook",
-      "config": { "usesNonExemptEncryption": false },
-      "infoPlist": { "CFBundleLocalizations": ["en", "uk"], "CFBundleDevelopmentRegion": "en" }
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleLocalizations": [
+          "en",
+          "uk"
+        ],
+        "CFBundleDevelopmentRegion": "en"
+      }
     },
-    "android": { "package": "com.ch4r1y.shiftbook" },
-    "web": { "favicon": "./assets/favicon.png" },
-    "plugins": ["expo-sharing", "expo-font", "expo-localization"],
-    "owner": "ch4r1y"
+    "android": {
+      "package": "com.ch4r1y.shiftbook"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sharing",
+      "expo-font",
+      "expo-localization"
+    ],
+    "owner": "ch4r1y",
+    "extra": {
+      "eas": {
+        "projectId": "698a660b-0dc1-4d86-85b0-01a8e504415c"
+      }
+    }
   }
 }
