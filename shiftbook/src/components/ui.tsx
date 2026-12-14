@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { createElement, ReactNode, useSyncExternalStore } from 'react';
 import {
@@ -104,6 +104,14 @@ export function DateTimeField({ label, value, mode, onChange }: { label: string;
         onChange(n.getTime());
       },
     });
+  } else if (Platform.OS === 'android') {
+    const txt = mode === 'date' ? `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}` : `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    control = (
+      <Pressable onPress={() => DateTimePickerAndroid.open({ value: d, mode, is24Hour: true, onChange: (e, date) => { if (e.type === 'set' && date) onChange(date.getTime()); } })}
+        style={{ backgroundColor: '#2C303B', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{txt}</Text>
+      </Pressable>
+    );
   } else {
     control = (
       <DateTimePicker value={d} mode={mode} display="compact" themeVariant="dark" accentColor={C.accent}
@@ -124,7 +132,7 @@ export function Sheet({ visible, title, onClose, onSave, saveLabel, cancelLabel,
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} transparent={Platform.OS === 'web'}>
-      <View style={[s.sheet, Platform.OS === 'web' && { marginTop: 40, borderTopLeftRadius: 20, borderTopRightRadius: 20 }]}>
+      <View style={[s.sheet, Platform.OS === 'web' && { marginTop: 40, borderTopLeftRadius: 20, borderTopRightRadius: 20 }, Platform.OS === 'android' && { paddingTop: insets.top }]}>
         <View style={s.sheetHead}>
           <Pressable onPress={onClose} hitSlop={10}><Text style={s.sheetBtn}>{cancelLabel}</Text></Pressable>
           <Text style={s.sheetTitle} numberOfLines={1}>{title}</Text>
@@ -171,8 +179,8 @@ export const s = StyleSheet.create({
   field: { gap: 6 },
   fieldLabel: { color: C.muted, fontSize: 13, marginLeft: 4 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card2, borderRadius: 12, paddingHorizontal: 14 },
-  input: { flex: 1, color: C.text, fontSize: 17, paddingVertical: 12 },
-  suffix: { color: C.muted, fontSize: 16, marginLeft: 6 },
+  input: { flex: 1, minWidth: 40, color: C.text, fontSize: 17, paddingVertical: 12 },
+  suffix: { color: C.muted, fontSize: 16, marginLeft: 6, flexShrink: 0 },
   dtRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.card2, borderRadius: 12, paddingHorizontal: 14, minHeight: 52 },
   dtLabel: { color: C.text, fontSize: 17 },
   sheet: { flex: 1, backgroundColor: C.bg },

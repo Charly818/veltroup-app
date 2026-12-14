@@ -15,7 +15,9 @@ const uk = {
   endBeforeStart: 'Кінець має бути пізніше за початок',
   worked: 'Відпрацьовано', earned: 'Заробіток', shifts: 'Змін', overtime: 'Понаднормові', avgPerHour: 'Середня ставка',
   rates: 'Ставки', addRate: 'Додати ставку', newRate: 'Нова ставка', editRate: 'Ставка',
-  rateName: 'Назва', rateAmount: 'Сума за годину', color: 'Колір',
+  rateName: 'Назва', rateAmount: 'Сума за годину',
+  unitName: 'Одиниця', unitPh: 'шт', unitPrice: 'Ціна за одиницю', units: 'Кількість', unitsTotal: 'Одиниць', newUnitPrice: 'Нова ціна за одиницю',
+  unitHint: 'Для відрядної оплати: штуки, км, доставки. Залиште 0, якщо не потрібно.', color: 'Колір',
   changeRate: 'Змінити ставку з дати', newAmount: 'Нова сума', effectiveFrom: 'Діє з', apply: 'Застосувати',
   history: 'Історія ставки', since: 'з', current: 'зараз',
   defaultRateName: 'Основна',
@@ -35,7 +37,7 @@ const uk = {
   months: ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'],
   monthsGen: ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'],
   allDays: 'Усі дні', dayTotal: 'За день', noRate: 'Без ставки',
-  csvHeader: 'Дата;Початок;Кінець;Перерва (хв);Години;Понаднормові (год);Ставка;Сума за год;Бонус;Заробіток;Нотатка',
+  csvHeader: 'Дата;Початок;Кінець;Перерва (хв);Години;Понаднормові (год);Ставка;Сума за год;Одиниць;Ціна за од.;Бонус;Заробіток;Нотатка',
   timerRate: 'Ставка для зміни', yes: 'Так', no: 'Ні',
 };
 
@@ -56,7 +58,9 @@ const en: Dict = {
   endBeforeStart: 'End must be after start',
   worked: 'Worked', earned: 'Earnings', shifts: 'Shifts', overtime: 'Overtime', avgPerHour: 'Average rate',
   rates: 'Rates', addRate: 'Add rate', newRate: 'New rate', editRate: 'Rate',
-  rateName: 'Name', rateAmount: 'Amount per hour', color: 'Color',
+  rateName: 'Name', rateAmount: 'Amount per hour',
+  unitName: 'Unit', unitPh: 'pcs', unitPrice: 'Price per unit', units: 'Quantity', unitsTotal: 'Units', newUnitPrice: 'New price per unit',
+  unitHint: 'For piecework: pieces, km, deliveries. Leave 0 if not needed.', color: 'Color',
   changeRate: 'Change rate from a date', newAmount: 'New amount', effectiveFrom: 'Effective from', apply: 'Apply',
   history: 'Rate history', since: 'from', current: 'now',
   defaultRateName: 'Main',
@@ -76,7 +80,7 @@ const en: Dict = {
   months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   monthsGen: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   allDays: 'All days', dayTotal: 'Day total', noRate: 'No rate',
-  csvHeader: 'Date,Start,End,Break (min),Hours,Overtime (h),Rate,Per hour,Bonus,Earnings,Note',
+  csvHeader: 'Date,Start,End,Break (min),Hours,Overtime (h),Rate,Per hour,Units,Per unit,Bonus,Earnings,Note',
   timerRate: 'Rate for this shift', yes: 'Yes', no: 'No',
 };
 

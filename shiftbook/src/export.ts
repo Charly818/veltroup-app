@@ -14,10 +14,10 @@ export async function exportCsv(list: Shift[], all: Shift[], rates: Rate[], st: 
   const rows = [...list].sort((a, b) => a.start - b.start).map(s => {
     const c = calc.get(s.id)!;
     return [dayKey(s.start), hhmm(s.start), hhmm(s.end), String(s.breakMin), dec(c.hours), dec(c.otHours),
-      q(s.rateId ? byId.get(s.rateId)?.name ?? '' : ''), dec(c.perHour), dec(s.extra || 0), dec(c.pay), q(s.note)].join(sep);
+      q(s.rateId ? byId.get(s.rateId)?.name ?? '' : ''), dec(c.perHour), String(c.units).replace('.', sep === ';' ? ',' : '.'), dec(c.unitPrice), dec(s.extra || 0), dec(c.pay), q(s.note)].join(sep);
   });
   const total = list.reduce((a, s) => { const c = calc.get(s.id)!; return { h: a.h + c.hours, p: a.p + c.pay }; }, { h: 0, p: 0 });
-  rows.push(['', '', '', '', dec(total.h), '', '', '', '', dec(total.p), ''].join(sep));
+  rows.push(['', '', '', '', dec(total.h), '', '', '', '', '', '', dec(total.p), ''].join(sep));
   const csv = '﻿' + [t.csvHeader.split(';').join(sep), ...rows].join('\r\n');
   const file = `shiftbook-${name}.csv`;
   if (Platform.OS === 'web') {

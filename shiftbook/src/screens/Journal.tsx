@@ -98,7 +98,8 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
           <View style={st.miniRow}>
             <Mini label={t.shifts} value={String(tot.count)} />
             <Mini label={t.overtime} value={fmtDur(tot.otHours, t.hoursShort, t.minShort)} />
-            <Mini label={t.avgPerHour} value={tot.hours ? fmtMoney(tot.pay / tot.hours, cur) : '—'} />
+            {tot.units > 0 ? <Mini label={t.unitsTotal} value={String(Math.round(tot.units * 100) / 100)} />
+              : <Mini label={t.avgPerHour} value={tot.hours ? fmtMoney(tot.pay / tot.hours, cur) : '—'} />}
           </View>
         </Card>
 
