@@ -1,0 +1,32 @@
+name: Shiftbook submit last iOS build
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-1baxcg]
+    paths: ['shiftbook/eas.json']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shiftbook
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: 1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download newest Shiftbook ipa
+        run: |
+          id=$(gh run list --repo ${{ github.repository }} --workflow shiftbook-ios.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "run $id"
+          gh run download "$id" --repo ${{ github.repository }} -n shiftbook-ipa -D .
+          ls -la app.ipa
+      - run: npm ci
+      - run: npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
