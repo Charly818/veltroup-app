@@ -1,27 +1,34 @@
-name: Shiftbook upload to TestFlight (no Expo)
+name: Shiftbook upload to TestFlight
 on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-1baxcg]
-    paths: ['.github/workflows/shiftbook-submit.yml']
+    paths: ['.github/workflows/shiftbook-submit.yml', 'shiftbook/scripts/assign-asc-key.mjs']
 permissions:
   actions: read
   contents: read
 jobs:
   upload:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shiftbook
     env:
       GH_TOKEN: ${{ github.token }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: 1
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Download newest Shiftbook ipa
         run: |
           id=$(gh run list --repo ${{ github.repository }} --workflow shiftbook-ios.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           echo "run $id"
           gh run download "$id" --repo ${{ github.repository }} -n shiftbook-ipa -D .
           ls -la app.ipa
-      - name: Upload with Apple's own tool
-        run: |
-          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_APP_PASSWORD" ]; then echo "Add repo secrets APPLE_ID and APPLE_APP_PASSWORD first"; exit 1; fi
-          xcrun altool --upload-app -f app.ipa -t ios -u "$APPLE_ID" -p "$APPLE_APP_PASSWORD" --output-format normal
+      - name: Link existing App Store Connect key (same one VeltroUp uses)
+        run: node scripts/assign-asc-key.mjs
+      - run: npm ci
+      - run: npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
