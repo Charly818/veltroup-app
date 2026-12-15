@@ -6,7 +6,7 @@ import { EditTarget } from '../components/ShiftEditor';
 import { ShiftRow } from '../components/ShiftRow';
 import { Btn, Card, Field, Label, Segmented, tap } from '../components/ui';
 import {
-  addDays, addMonths, calcAll, currentAmount, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, totals, uid,
+  addDays, addMonths, calcAll, currentAmount, currentUnitPrice, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, totals, uid,
 } from '../model';
 import { setState, upsertRate, useStore, useT } from '../store';
 import { C, num, RATE_COLORS } from '../theme';
@@ -83,6 +83,9 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
         <Text style={st.h1}>{t.today}</Text>
       </View>
 
+      {!settings.timer && !active ? (
+        <Btn icon="add-circle" title={t.quickAdd} onPress={() => onEdit({ day: now })} style={{ height: 64 }} />
+      ) : (
       <LinearGradient colors={active ? (live!.onBreak ? ['#2A2410', '#15171D'] : ['#10291F', '#15171D']) : ['#1C1F27', '#15171D']}
         style={st.timer}>
         <View style={st.pillRow}>
@@ -109,7 +112,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
                 <Pressable key={r.id} onPress={() => { tap(); if (active) pickRate(r.id); else setPendingRate(r.id); }}
                   style={[st.chip, on && { borderColor: r.color, backgroundColor: r.color + '22' }]}>
                   <View style={[st.dot, { backgroundColor: r.color }]} />
-                  <Text style={st.chipText}>{r.name} · {fmtMoney(currentAmount(r), cur)}</Text>
+                  <Text style={st.chipText}>{r.name} · {currentAmount(r) > 0 || !currentUnitPrice(r) ? fmtMoney(currentAmount(r), cur) : `${fmtMoney(currentUnitPrice(r), cur)}/${r.unit || t.unitPh}`}</Text>
                 </Pressable>
               );
             })}
@@ -124,6 +127,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
           <Btn icon="play" title={t.start} color={C.money} onPress={start} />
         )}
       </LinearGradient>
+      )}
 
       {settings.goal > 0 && (
         <Card>

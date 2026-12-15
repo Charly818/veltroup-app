@@ -40,6 +40,13 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
       </View>
 
       <View>
+        <Label>{t.timerTitle}</Label>
+        <Card style={{ padding: 0 }}>
+          <Row label={t.timerEnabled} sub={t.timerHint}>{sw(s.timer, v => updateSettings({ timer: v }))}</Row>
+        </Card>
+      </View>
+
+      <View>
         <Label>{t.otTitle}</Label>
         <Card style={{ padding: 0 }}>
           <Row label={t.otEnabled}>{sw(s.otEnabled, v => updateSettings({ otEnabled: v }))}</Row>

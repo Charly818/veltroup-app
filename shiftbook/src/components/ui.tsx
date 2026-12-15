@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
-import { createElement, ReactNode } from 'react';
+import { createElement, ReactNode, useSyncExternalStore } from 'react';
 import {
   Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle,
 } from 'react-native';
@@ -10,8 +10,28 @@ import { C, R } from '../theme';
 
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 
+type Ask = { msg: string; ok: string; cancel: string; onOk: () => void } | null;
+let ask: Ask = null; const askSubs = new Set<() => void>();
+const setAsk = (a: Ask) => { ask = a; askSubs.forEach(f => f()); };
+export function ConfirmHost() {
+  const a = useSyncExternalStore(f => { askSubs.add(f); return () => { askSubs.delete(f); }; }, () => ask);
+  if (!a) return null;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={() => setAsk(null)}>
+      <View style={s.askBg}>
+        <View style={s.askBox}>
+          <Text style={s.askT}>{a.msg}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn kind="ghost" title={a.cancel} onPress={() => setAsk(null)} style={{ flex: 1 }} small />
+            <Btn kind="danger" title={a.ok} onPress={() => { setAsk(null); a.onOk(); }} style={{ flex: 1 }} small />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
 export function confirm(msg: string, okLabel: string, cancelLabel: string, onOk: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(msg)) onOk(); return; }
+  if (Platform.OS === 'web') { setAsk({ msg, ok: okLabel, cancel: cancelLabel, onOk }); return; }
   Alert.alert(msg, undefined, [{ text: cancelLabel, style: 'cancel' }, { text: okLabel, style: 'destructive', onPress: onOk }]);
 }
 
@@ -84,6 +104,14 @@ export function DateTimeField({ label, value, mode, onChange }: { label: string;
         onChange(n.getTime());
       },
     });
+  } else if (Platform.OS === 'android') {
+    const txt = mode === 'date' ? `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}` : `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    control = (
+      <Pressable onPress={() => DateTimePickerAndroid.open({ value: d, mode, is24Hour: true, onChange: (e, date) => { if (e.type === 'set' && date) onChange(date.getTime()); } })}
+        style={{ backgroundColor: '#2C303B', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{txt}</Text>
+      </Pressable>
+    );
   } else {
     control = (
       <DateTimePicker value={d} mode={mode} display="compact" themeVariant="dark" accentColor={C.accent}
@@ -104,7 +132,7 @@ export function Sheet({ visible, title, onClose, onSave, saveLabel, cancelLabel,
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} transparent={Platform.OS === 'web'}>
-      <View style={[s.sheet, Platform.OS === 'web' && { marginTop: 40, borderTopLeftRadius: 20, borderTopRightRadius: 20 }]}>
+      <View style={[s.sheet, Platform.OS === 'web' && { marginTop: 40, borderTopLeftRadius: 20, borderTopRightRadius: 20 }, Platform.OS === 'android' && { paddingTop: insets.top }]}>
         <View style={s.sheetHead}>
           <Pressable onPress={onClose} hitSlop={10}><Text style={s.sheetBtn}>{cancelLabel}</Text></Pressable>
           <Text style={s.sheetTitle} numberOfLines={1}>{title}</Text>
@@ -136,6 +164,9 @@ export function Row({ label, children, onPress, sub }: { label: string; children
 export const Sep = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginLeft: 16 }} />;
 
 export const s = StyleSheet.create({
+  askBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  askBox: { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 18, width: '100%', maxWidth: 360 },
+  askT: { color: C.text, fontSize: 17, fontWeight: '600', textAlign: 'center', lineHeight: 23 },
   card: { backgroundColor: C.card, borderRadius: R.lg, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   label: { color: C.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: R.md, paddingHorizontal: 18 },
@@ -148,8 +179,8 @@ export const s = StyleSheet.create({
   field: { gap: 6 },
   fieldLabel: { color: C.muted, fontSize: 13, marginLeft: 4 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card2, borderRadius: 12, paddingHorizontal: 14 },
-  input: { flex: 1, color: C.text, fontSize: 17, paddingVertical: 12 },
-  suffix: { color: C.muted, fontSize: 16, marginLeft: 6 },
+  input: { flex: 1, minWidth: 40, color: C.text, fontSize: 17, paddingVertical: 12 },
+  suffix: { color: C.muted, fontSize: 16, marginLeft: 6, flexShrink: 0 },
   dtRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.card2, borderRadius: 12, paddingHorizontal: 14, minHeight: 52 },
   dtLabel: { color: C.text, fontSize: 17 },
   sheet: { flex: 1, backgroundColor: C.bg },

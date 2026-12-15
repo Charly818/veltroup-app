@@ -1,19 +1,19 @@
-export type RateStep = { from: string; amount: number }; // from = YYYY-MM-DD
-export type Rate = { id: string; name: string; color: string; history: RateStep[] };
+export type RateStep = { from: string; amount: number; unitPrice?: number }; // from = YYYY-MM-DD
+export type Rate = { id: string; name: string; color: string; history: RateStep[]; unit?: string };
 export type Shift = {
   id: string; start: number; end: number; breakMin: number;
-  rateId: string | null; note: string; extra: number;
+  rateId: string | null; note: string; extra: number; units?: number;
 };
 export type Active = { start: number; rateId: string | null; note: string; breakMs: number; breakStart: number | null };
 export type Settings = {
   currency: string; lang: 'auto' | 'uk' | 'en';
   otEnabled: boolean; otAfter: number; otMult: number;
   weekendEnabled: boolean; weekendMult: number;
-  rounding: number; goal: number;
+  rounding: number; goal: number; timer: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   currency: '₴', lang: 'auto', otEnabled: false, otAfter: 8, otMult: 1.5,
-  weekendEnabled: false, weekendMult: 1.5, rounding: 0, goal: 0,
+  weekendEnabled: false, weekendMult: 1.5, rounding: 0, goal: 0, timer: false,
 };
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -30,13 +30,17 @@ export const startOfMonth = (ms: number) => { const d = new Date(ms); return new
 export const addDays = (ms: number, n: number) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
 export const addMonths = (ms: number, n: number) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth() + n, 1).getTime(); };
 
-export function rateAmount(rate: Rate | undefined, key: string): number {
-  if (!rate || !rate.history.length) return 0;
+export function rateStep(rate: Rate | undefined, key: string): RateStep | null {
+  if (!rate || !rate.history.length) return null;
   const sorted = [...rate.history].sort((a, b) => a.from.localeCompare(b.from));
-  let amt = sorted[0].amount; // shifts before the first step use the first known amount
-  for (const s of sorted) if (s.from <= key) amt = s.amount;
-  return amt;
+  let st = sorted[0]; // shifts before the first step use the first known step
+  for (const s of sorted) if (s.from <= key) st = s;
+  return st;
 }
+export const rateAmount = (rate: Rate | undefined, key: string) => rateStep(rate, key)?.amount ?? 0;
+export const unitPriceAt = (rate: Rate | undefined, key: string) => rateStep(rate, key)?.unitPrice ?? 0;
+export const currentUnitPrice = (rate: Rate) => unitPriceAt(rate, dayKey(Date.now()));
+export const hasUnits = (rate?: Rate) => !!rate && (!!rate.unit || rate.history.some(h => (h.unitPrice ?? 0) > 0));
 export const currentAmount = (rate: Rate) => rateAmount(rate, dayKey(Date.now()));
 
 export function workedHours(s: { start: number; end: number; breakMin: number }, rounding = 0): number {
@@ -45,7 +49,7 @@ export function workedHours(s: { start: number; end: number; breakMin: number },
   return min / 60;
 }
 
-export type Calc = { hours: number; otHours: number; perHour: number; pay: number };
+export type Calc = { hours: number; otHours: number; perHour: number; unitPrice: number; units: number; unitPay: number; pay: number };
 
 /** Earnings for every shift; overtime is counted per calendar day (by shift start), in time order. */
 export function calcAll(shifts: Shift[], rates: Rate[], st: Settings): Map<string, Calc> {
@@ -55,7 +59,11 @@ export function calcAll(shifts: Shift[], rates: Rate[], st: Settings): Map<strin
   for (const s of [...shifts].sort((a, b) => a.start - b.start)) {
     const key = dayKey(s.start);
     const hours = workedHours(s, st.rounding);
-    const perHour = rateAmount(s.rateId ? byId.get(s.rateId) : undefined, key);
+    const rate = s.rateId ? byId.get(s.rateId) : undefined;
+    const perHour = rateAmount(rate, key);
+    const unitPrice = unitPriceAt(rate, key);
+    const units = s.units || 0;
+    const unitPay = units * unitPrice;
     const wd = new Date(s.start).getDay();
     const base = st.weekendEnabled && (wd === 0 || wd === 6) ? st.weekendMult : 1;
     let otHours = 0;
@@ -64,19 +72,19 @@ export function calcAll(shifts: Shift[], rates: Rate[], st: Settings): Map<strin
       otHours = Math.max(0, before + hours - st.otAfter) - Math.max(0, before - st.otAfter);
     }
     dayHours.set(key, (dayHours.get(key) ?? 0) + hours);
-    const pay = (hours - otHours) * perHour * base + otHours * perHour * Math.max(base, st.otMult) + (s.extra || 0);
-    out.set(s.id, { hours, otHours, perHour, pay });
+    const pay = (hours - otHours) * perHour * base + otHours * perHour * Math.max(base, st.otMult) + unitPay + (s.extra || 0);
+    out.set(s.id, { hours, otHours, perHour, unitPrice, units, unitPay, pay });
   }
   return out;
 }
 
-export type Totals = { hours: number; otHours: number; pay: number; count: number };
+export type Totals = { hours: number; otHours: number; pay: number; count: number; units: number };
 export function totals(shifts: Shift[], calc: Map<string, Calc>, from: number, to: number): Totals {
-  const t = { hours: 0, otHours: 0, pay: 0, count: 0 };
+  const t = { hours: 0, otHours: 0, pay: 0, count: 0, units: 0 };
   for (const s of shifts) {
     if (s.start < from || s.start >= to) continue;
     const c = calc.get(s.id); if (!c) continue;
-    t.hours += c.hours; t.otHours += c.otHours; t.pay += c.pay; t.count++;
+    t.hours += c.hours; t.otHours += c.otHours; t.pay += c.pay; t.count++; t.units += c.units;
   }
   return t;
 }
