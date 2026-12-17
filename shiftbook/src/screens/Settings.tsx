@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, confirm, Label, Row, Segmented, Sep, tap } from '../components/ui';
 import { exportCsv } from '../export';
 import { parseNum } from '../model';
@@ -7,6 +7,7 @@ import { setState, updateSettings, useStore, useT } from '../store';
 import { C, num } from '../theme';
 import { CURRENCIES } from './Today';
 import Constants from 'expo-constants';
+import { MONETIZED, Paywall, useAdFree } from '../monetize';
 
 function NumInput({ value, onChange, suffix }: { value: number; onChange: (n: number) => void; suffix?: string }) {
   const [txt, setTxt] = useState(String(value).replace('.', ','));
@@ -20,6 +21,23 @@ function NumInput({ value, onChange, suffix }: { value: number; onChange: (n: nu
   );
 }
 
+function NoAds() {
+  const t = useT();
+  const adFree = useAdFree();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  if (!MONETIZED) return null;
+  return (
+    <View>
+      <Card style={{ padding: 0 }}>
+        {adFree ? <Row label={t.adFreeOn}><Text style={{ color: C.money, fontWeight: '700' }}>✓</Text></Row>
+          : <Row label={t.removeAds} onPress={() => setOpen(true)}><Text style={{ color: C.accent, fontWeight: '700' }}>›</Text></Row>}
+      </Card>
+      <Paywall visible={open} onClose={close} />
+    </View>
+  );
+}
+
 export function Settings({ top, bottom }: { top: number; bottom: number }) {
   const t = useT();
   const { settings: s, shifts, rates } = useStore();
@@ -29,6 +47,7 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
   return (
     <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
       <Text style={st.h1}>{t.settings}</Text>
+      <NoAds />
 
       <View style={{ gap: 10 }}>
         <Label>{t.currency}</Label>
@@ -95,7 +114,7 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
           </Row>
         </Card>
       </View>
-      <Text style={st.foot}>Shiftbook {Constants.expoConfig?.version ?? ''}{'\n'}{t.about}</Text>
+      <Text style={st.foot}>Shiftbook {Constants.expoConfig?.version ?? ''}{'\n'}{Platform.OS === 'android' ? t.aboutAndroid : t.about}</Text>
     </ScrollView>
   );
 }
