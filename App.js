@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Text, View } from 'react-native';
+import { AppState, Linking, Platform, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
-import HTML from './html';
-import { readHealth, watchHealth } from './health';
+import HTML from './webhtml';
+import { readHealth, watchHealth, openHealth } from './health';
 import { startTips, loadPrices, buyTip, SKUS } from './iap';
 
 // Widgets and alternate icons are optional extras: load them lazily so a failure
@@ -16,6 +17,12 @@ async function setIcon() {
   throw new Error('alternate icons are disabled in this build');
 }
 let lastError = '';
+// Android draws under the status and navigation bars; keep the web UI between them.
+// iOS keeps its original full-screen layout (the page handles its own safe areas).
+const ANDROID = Platform.OS === 'android';
+const Shell = ANDROID
+  ? ({ children, style }) => (<SafeAreaProvider><SafeAreaView edges={['top', 'bottom']} style={style}>{children}</SafeAreaView></SafeAreaProvider>)
+  : View;
 
 export default function App() {
   const [err, setErr] = useState('');
@@ -73,7 +80,7 @@ export default function App() {
     }
   };
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <Shell style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar style="light" />
       <WebView
         ref={web}
@@ -91,6 +98,7 @@ export default function App() {
         onMessage={onMessage}
         onShouldStartLoadWithRequest={(r) => {
           if (r.url.startsWith('https://localhost') || r.url === 'about:blank') return true;
+          if (r.url.startsWith('hc:')) { openHealth(); return false; }
           Linking.openURL(r.url);
           return false;
         }}
@@ -103,6 +111,6 @@ export default function App() {
           {err + (lastError ? '\n' + lastError : '')}
         </Text>
       ) : null}
-    </View>
+    </Shell>
   );
 }
