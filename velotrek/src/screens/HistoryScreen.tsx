@@ -126,7 +126,9 @@ export function HistoryScreen({ rides, settings, onSettings, onOpen, bottomInset
         <View style={styles.sep} />
         <Text style={styles.setTitle}>Тема карти</Text>
         <Segmented value={settings.mapTheme} onChange={v => onSettings({ ...settings, mapTheme: v })}
-          options={[['dark', 'Темна'], ['muted', 'Приглушена'], ['satellite', 'Супутник'], ['hybrid', 'Гібрид']]} />
+          options={Platform.OS === 'android'
+            ? [['dark', 'Темна'], ['muted', 'Світла'], ['satellite', 'Кольорова']]
+            : [['dark', 'Темна'], ['muted', 'Приглушена'], ['satellite', 'Супутник'], ['hybrid', 'Гібрид']]} />
         <View style={styles.sep} />
         <Text style={styles.setTitle}>Позначка на карті</Text>
         <Segmented value={settings.userMarker} onChange={v => onSettings({ ...settings, userMarker: v })}

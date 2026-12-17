@@ -16,31 +16,14 @@ export const R = { sm: 12, md: 20, lg: 28, xl: 36 };
 
 import { Platform } from 'react-native';
 
-// Темний стиль для Google Maps (Android), бо mutedStandard є лише в Apple Maps.
-const DARK_ANDROID = [
-  { elementType: 'geometry', stylers: [{ color: '#1d1f24' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#8b90a0' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#121317' }] },
-  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2c2f36' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#1a1c20' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3e47' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0e1a24' }] },
-  { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#1a1d1f' }] },
-];
-const MUTED_ANDROID = [
-  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { stylers: [{ saturation: -60 }] },
-];
+// Android: MapLibre + OpenFreeMap (безкоштовно, без ключа і лімітів). Супутника там немає.
+const OFM = 'https://tiles.openfreemap.org/styles/';
 
 /** Пропси MapView для обраної теми карти. */
 export type MapThemeName = 'dark' | 'muted' | 'satellite' | 'hybrid';
 export function mapThemeProps(t: MapThemeName) {
   if (Platform.OS === 'android') {
-    if (t === 'satellite' || t === 'hybrid') return { mapType: t } as const;
-    return { mapType: 'standard', customMapStyle: t === 'muted' ? MUTED_ANDROID : DARK_ANDROID } as const;
+    return { mapStyle: OFM + (t === 'muted' ? 'positron' : t === 'dark' ? 'dark' : 'liberty') } as any;
   }
   switch (t) {
     case 'muted': return { mapType: 'mutedStandard', userInterfaceStyle: 'light' } as const;

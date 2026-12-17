@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { MapView, MapViewRef, Marker } from '../map';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { AdBanner } from '../components/AdBanner';
@@ -48,7 +48,7 @@ export function RideDetail({ id, badges = [], onClose, mapTheme }: Props) {
 function Content({ ride, badges, onClose, mapTheme }: {
   ride: Ride; badges: string[]; onClose: () => void; mapTheme: MapTheme;
 }) {
-  const map = useRef<MapView>(null);
+  const map = useRef<MapViewRef>(null);
   const coords = useMemo(() => ride.points.map(p => ({ latitude: p.lat, longitude: p.lon })), [ride]);
   const avg = ride.movingMs > 0 ? kmh(ride.distance / (ride.movingMs / 1000)) : 0;
 

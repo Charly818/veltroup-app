@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert, Animated, LayoutAnimation, Pressable, StyleSheet, Text, View,
 } from 'react-native';
-import MapView from 'react-native-maps';
+import { MapView, MapViewRef } from '../map';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePulse } from '../components/anim';
 import { HoldButton, RoundButton, StartButton } from '../components/Buttons';
@@ -32,7 +32,7 @@ type Props = {
 export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker }: Props) {
   const ride = useRide();
   const insets = useSafeAreaInsets();
-  const map = useRef<MapView>(null);
+  const map = useRef<MapViewRef>(null);
   const [follow, setFollow] = useState(true);
   const [dotAcc, setDotAcc] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);

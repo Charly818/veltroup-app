@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Polyline } from 'react-native-maps';
+import { Polyline } from '../map';
 import Svg, { Circle, Polyline as SvgLine } from 'react-native-svg';
 import { kmh, Pt } from '../geo';
 import { C, speedColor } from '../theme';

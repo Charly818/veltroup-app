@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { Marker } from 'react-native-maps';
+import { View } from 'react-native';
+import { Marker } from '../map';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { angDiff, MyLocation } from '../useMyLocation';
 import { C } from '../theme';
@@ -12,7 +12,8 @@ const BOX = 56; // разом із сяйвом
 export function UserArrow({ loc, mapHeading }: { loc: MyLocation; mapHeading: number }) {
   // Android (Google Maps): маркер плаский і обертається сам, вигляд малюємо один раз.
   // iOS (Apple Maps): rotation/flat не підтримуються, тож обертаємо саму стрілку з урахуванням повороту карти.
-  const android = Platform.OS === 'android';
+  // Android тепер MapLibre (view-маркер без rotation), тож обертаємо саму стрілку, як на iOS.
+  const android = false;
   const [track, setTrack] = useState(true);
   useEffect(() => { const t = setTimeout(() => setTrack(false), 500); return () => clearTimeout(t); }, []);
 
