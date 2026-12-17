@@ -21,9 +21,11 @@ g = g.replace(/signingConfigs\s*\{/, m => m + release);
 // buildTypes.release uses signingConfigs.debug in the Expo template; switch it.
 const bt = g.indexOf('buildTypes');
 const rel = g.indexOf('release {', bt);
-const dbg = g.indexOf('signingConfig signingConfigs.debug', rel);
-if (bt < 0 || rel < 0 || dbg < 0) throw new Error('release buildType signingConfig not found');
-g = g.slice(0, dbg) + 'signingConfig signingConfigs.release' + g.slice(dbg + 'signingConfig signingConfigs.debug'.length);
+const re = /signingConfig(\s*=\s*|\s+)signingConfigs\.debug/g;
+re.lastIndex = rel;
+const m = bt < 0 || rel < 0 ? null : re.exec(g);
+if (!m) throw new Error('release buildType signingConfig not found');
+g = g.slice(0, m.index) + `signingConfig${m[1]}signingConfigs.release` + g.slice(m.index + m[0].length);
 
 if (versionCode) g = g.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
 fs.writeFileSync(file, g);
