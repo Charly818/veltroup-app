@@ -8,7 +8,7 @@ import {
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, restorePurchases,
 } from 'expo-iap';
 import { useSyncExternalStore } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { SUBS } from './ads';
 
 const KEY = 'velotrek.adFree';
@@ -85,12 +85,18 @@ export async function initPremium() {
 export type Prices = Record<string, string>;
 
 /** Ціни підписок з магазину (sku → displayPrice). Порожньо, якщо не вдалося. */
+const offers: Record<string, string> = {};
+
 export async function loadProducts(): Promise<Prices> {
   try {
     if (!(await connect())) return {};
     const list = await fetchProducts({ skus: SUBS, type: 'subs' });
     const out: Prices = {};
-    for (const p of list ?? []) out[p.id] = p.displayPrice;
+    for (const p of (list ?? []) as any[]) {
+      const offer = (p.subscriptionOffers ?? [])[0];
+      if (offer?.offerTokenAndroid) offers[p.id] = offer.offerTokenAndroid;
+      out[p.id] = (Platform.OS === 'android' && offer?.displayPrice) || p.displayPrice;
+    }
     return out;
   } catch {
     return {};
@@ -100,7 +106,11 @@ export async function loadProducts(): Promise<Prices> {
 export async function buy(sku: string) {
   try {
     if (!(await connect())) { showError('Магазин недоступний.'); return; }
-    await requestPurchase({ type: 'subs', request: { apple: { sku }, google: { skus: [sku] } } });
+    const offerToken = offers[sku];
+    await requestPurchase({
+      type: 'subs',
+      request: { apple: { sku }, google: { skus: [sku], ...(offerToken ? { subscriptionOffers: [{ sku, offerToken }] } : {}) } },
+    } as any);
   } catch (e) {
     if (!isCancel(e)) showError((e as Error)?.message);
   }

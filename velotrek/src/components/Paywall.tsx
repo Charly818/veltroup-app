@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUB_MONTHLY, SUB_YEARLY } from '../ads';
 import { buy, loadProducts, Prices, restore, useAdFree } from '../premium';
@@ -77,7 +77,9 @@ export function Paywall({ visible, onClose }: { visible: boolean; onClose: () =>
         </Pressable>
 
         <Text style={styles.legal}>
-          Підписка продовжується автоматично, поки ти її не скасуєш у налаштуваннях Apple ID щонайменше за 24 год до кінця періоду.
+          {Platform.OS === 'android'
+            ? 'Підписка продовжується автоматично, поки ти її не скасуєш у Google Play → Платежі й підписки.'
+            : 'Підписка продовжується автоматично, поки ти її не скасуєш у налаштуваннях Apple ID щонайменше за 24 год до кінця періоду.'}
         </Text>
         <View style={styles.links}>
           <Text style={styles.link} onPress={() => Linking.openURL(TERMS)}>Умови використання</Text>

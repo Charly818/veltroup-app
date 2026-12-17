@@ -8,7 +8,7 @@ on:
         default: veltroup
   push:
     branches: [claude/project-thread-ff7d5a]
-    paths: ['.github/workflows/play-aab.yml', 'scripts/android-release-signing.mjs', 'play-version.txt']
+    paths-ignore: ['velotrek/**', '**.md']
 permissions:
   contents: write
 jobs:
