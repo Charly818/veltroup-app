@@ -1,0 +1,75 @@
+name: Google Play AAB
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: veltroup | shiftbook | velotrek
+        required: true
+        default: veltroup
+  push:
+    branches: [claude/project-thread-ff7d5a]
+    paths: ['.github/workflows/play-aab.yml', 'scripts/android-release-signing.mjs', 'play-version.txt']
+permissions:
+  contents: write
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.app)) || fromJSON('["veltroup","shiftbook"]') }}
+    env:
+      APP: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::error::Add repo secrets ANDROID_UPLOAD_KEYSTORE_B64 and ANDROID_UPLOAD_PASSWORD"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - name: App folder
+        run: |
+          case "$APP" in
+            veltroup) echo "DIR=." >> $GITHUB_ENV; echo "NAME=VeltroUp" >> $GITHUB_ENV ;;
+            shiftbook) echo "DIR=shiftbook" >> $GITHUB_ENV; echo "NAME=Shiftbook" >> $GITHUB_ENV ;;
+            velotrek) echo "DIR=velotrek" >> $GITHUB_ENV; echo "NAME=Velotrek" >> $GITHUB_ENV ;;
+            *) echo "::error::unknown app $APP"; exit 1 ;;
+          esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+      - run: npm ci
+        working-directory: ${{ env.DIR }}
+      - run: npx expo prebuild -p android --no-install
+        working-directory: ${{ env.DIR }}
+      - name: Upload-key signing and versionCode
+        run: |
+          # versionCode grows with every run; base in play-version.txt lets us jump ahead if needed
+          base=$(cat play-version.txt 2>/dev/null || echo 0)
+          node scripts/android-release-signing.mjs "$DIR/android" $((base + ${{ github.run_number }}))
+      - name: Build release AAB
+        working-directory: ${{ env.DIR }}/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+          ANDROID_KEY_ALIAS: upload
+        run: ./gradlew bundleRelease --no-daemon
+      - run: cp "$DIR/android/app/build/outputs/bundle/release/app-release.aab" "$NAME-play.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-aab
+          path: ${{ env.NAME }}-play.aab
+      - name: Publish AAB as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$APP-play-${{ github.run_number }}
+          gh release create "$tag" "$NAME-play.aab" --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease --title "$NAME Google Play ${{ github.run_number }}" --notes "Signed AAB for Google Play (upload key)."
