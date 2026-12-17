@@ -20,7 +20,7 @@ export function ShiftRow({ shift, calc, rate, t, cur, onPress, showDate }: {
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={[st.time, num]}>{hhmm(shift.start)} – {hhmm(shift.end)}</Text>
         <Text style={st.sub} numberOfLines={1}>
-          {rate?.name ?? t.noRate}{shift.breakMin ? ` · ${t.breakTotal.toLowerCase()} ${shift.breakMin} ${t.minShort}` : ''}{shift.note ? ` · ${shift.note}` : ''}
+          {rate?.name ?? t.noRate}{shift.units ? ` · ${shift.units} ${rate?.unit || t.unitPh}` : ''}{shift.breakMin ? ` · ${t.breakTotal.toLowerCase()} ${shift.breakMin} ${t.minShort}` : ''}{shift.note ? ` · ${shift.note}` : ''}
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
