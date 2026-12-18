@@ -9,8 +9,8 @@ import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleS
 import mobileAds, { AdsConsent, BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 
 export const MONETIZED = true;
-// TODO: real AdMob Android banner unit (currently Google's test unit).
-const AD_UNIT = 'ca-app-pub-3940256099942544/9214589741';
+// AdMob pub-3354814507685952, app "VeltroUp Android", unit "Banner Android". Google test unit in dev builds.
+const AD_UNIT = __DEV__ ? 'ca-app-pub-3940256099942544/9214589741' : 'ca-app-pub-3354814507685952/5760038534';
 const SUB_MONTHLY = 'com.veltroup.tracker.noads.monthly';
 const SUB_YEARLY = 'com.veltroup.tracker.noads.yearly';
 const SUBS = [SUB_MONTHLY, SUB_YEARLY];

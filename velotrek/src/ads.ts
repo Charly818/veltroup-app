@@ -7,8 +7,8 @@ import mobileAds, { AdsConsent, TestIds } from 'react-native-google-mobile-ads';
 
 // AdMob pub-5635871205239245, блок «Velotrek banner». У розробці — тестовий банер Google.
 export const AD_UNIT_BANNER_IOS = __DEV__ ? TestIds.ADAPTIVE_BANNER : 'ca-app-pub-5635871205239245/5986618873';
-// TODO: Android — замінити, коли буде застосунок для Android в AdMob.
-export const AD_UNIT_BANNER_ANDROID = TestIds.ADAPTIVE_BANNER;
+// AdMob pub-3354814507685952, застосунок «Velotrek Android», блок «Banner Android». У розробці — тестовий банер Google.
+export const AD_UNIT_BANNER_ANDROID = __DEV__ ? TestIds.ADAPTIVE_BANNER : 'ca-app-pub-3354814507685952/8354412288';
 
 // Ідентифікатори підписок (App Store Connect / Google Play Console).
 export const SUB_MONTHLY = 'com.ch4r1y.velotrek.noads.monthly';
