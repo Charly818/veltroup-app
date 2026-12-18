@@ -1,9 +1,13 @@
 name: Shiftbook iOS build to TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label
+        default: macos-26
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 90
     defaults:
       run:
@@ -22,8 +26,10 @@ jobs:
       - run: npm ci
       - name: Build (local on this Mac, uses EAS credentials)
         run: npx -y eas-cli@latest build -p ios --profile production --local --non-interactive --output app.ipa
-      - name: Submit to TestFlight
-        run: npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
+      - name: Submit to TestFlight (only when ascAppId is set)
+        run: |
+          if ! grep -q ascAppId eas.json; then echo "No ascAppId yet, skipping submit"; exit 0; fi
+          npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
       - uses: actions/upload-artifact@v4
         if: always()
         with:

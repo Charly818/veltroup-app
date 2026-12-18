@@ -2,6 +2,7 @@ import {
   isHealthDataAvailable, requestAuthorization,
   queryStatisticsCollectionForQuantity, queryWorkoutSamples, subscribeToChanges,
 } from '@kingstinct/react-native-healthkit';
+import { Linking } from 'react-native';
 
 const Q = 'HKQuantityTypeIdentifier';
 // [HealthKit type, app field, unit, statistic]
@@ -48,4 +49,8 @@ export function watchHealth(cb) {
     try { subs.push(subscribeToChanges(id, () => cb())); } catch {}
   }
   return () => subs.forEach((s) => { try { s.remove(); } catch {} });
+}
+
+export function openHealth() {
+  Linking.openURL('x-apple-health://').catch(() => {});
 }

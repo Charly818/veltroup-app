@@ -1,0 +1,7 @@
+// Android-only monetization: AdMob banner + "no ads" subscription (Google Play).
+// AdMob pub-3354814507685952, app "Shiftbook Android", unit "Banner Android". Google test unit in dev builds.
+export const AD_UNIT_BANNER_ANDROID = __DEV__ ? 'ca-app-pub-3940256099942544/9214589741' : 'ca-app-pub-3354814507685952/3004369919';
+export const SUB_MONTHLY = 'com.ch4r1y.shiftbook.noads.monthly';
+export const SUB_YEARLY = 'com.ch4r1y.shiftbook.noads.yearly';
+export const SUBS = [SUB_MONTHLY, SUB_YEARLY];
+export const PRIVACY_URL = 'https://charly818.github.io/veltroup/shiftbook/privacy.html';

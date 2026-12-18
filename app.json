@@ -23,13 +23,44 @@
         }
       ],
       "expo-status-bar",
-      "expo-iap"
+      "expo-iap",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3354814507685952~3455282705",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "67a90637-d6f2-4b9e-8c5e-112a8393a257"
       }
     },
-    "owner": "ch4r1y"
+    "owner": "ch4r1y",
+    "android": {
+      "package": "com.veltroup.tracker",
+      "adaptiveIcon": {
+        "foregroundImage": "./icon.png",
+        "backgroundColor": "#242329"
+      },
+      "permissions": [
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_BASAL_METABOLIC_RATE",
+        "android.permission.health.READ_TOTAL_CALORIES_BURNED",
+        "android.permission.health.READ_NUTRITION",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_EXERCISE"
+      ]
+    }
   }
 }
