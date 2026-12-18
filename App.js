@@ -6,7 +6,6 @@ import { WebView } from 'react-native-webview';
 import HTML from './webhtml';
 import { readHealth, watchHealth, openHealth } from './health';
 import { startTips, loadPrices, buyTip, SKUS } from './iap';
-import { AdArea, initMonetization } from './monetize';
 
 // Widgets and alternate icons are optional extras: load them lazily so a failure
 // in either native module can never stop the main screen from showing.
@@ -54,7 +53,6 @@ export default function App() {
   }, [sync, soon]);
   const call = (fn, v) => web.current?.injectJavaScript(`window.${fn}(${JSON.stringify(v)});true;`);
   useEffect(() => startTips((r) => call('tipResult', r)), []);
-  useEffect(() => { initMonetization(); }, []);
   const onMessage = async (e) => {
     const msg = e.nativeEvent.data;
     if (msg === 'sync') return sync();
@@ -108,7 +106,6 @@ export default function App() {
         onContentProcessDidTerminate={() => web.current?.reload()}
         onError={(e) => setErr('WebView: ' + (e.nativeEvent?.description || 'load error'))}
       />
-      <AdArea />
       {__DEV__ && err ? (
         <Text selectable onPress={() => setErr('')} style={{ position: 'absolute', left: 16, right: 16, bottom: 110, color: '#FF6B8B', backgroundColor: '#1C1C1E', padding: 12, borderRadius: 12, fontSize: 12 }}>
           {err + (lastError ? '\n' + lastError : '')}

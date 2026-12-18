@@ -54,4 +54,3 @@ export const deleteShift = (id: string) => setState(s => ({ shifts: s.shifts.fil
 export const upsertRate = (r: Rate) => setState(s => ({ rates: s.rates.some(x => x.id === r.id) ? s.rates.map(x => (x.id === r.id ? r : x)) : [...s.rates, r] }));
 export const deleteRate = (id: string) => setState(s => ({ rates: s.rates.filter(x => x.id !== id) }));
 export const updateSettings = (p: Partial<Settings>) => setState(s => ({ settings: { ...s.settings, ...p } }));
-export const getT = (): T => dicts[state.settings.lang === 'auto' ? systemLang() : state.settings.lang];
