@@ -39,7 +39,15 @@
     "plugins": [
       "expo-sharing",
       "expo-font",
-      "expo-localization"
+      "expo-localization",
+      "expo-iap",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+        }
+      ]
     ],
     "owner": "ch4r1y",
     "extra": {

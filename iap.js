@@ -3,7 +3,6 @@ import {
   purchaseUpdatedListener, purchaseErrorListener,
 } from 'expo-iap';
 
-// Same consumable ids on the App Store and Google Play.
 export const SKUS = ['tip_199', 'tip_499', 'tip_999'];
 
 // onResult('thanks' | 'fail' | 'cancel'); returns a cleanup function
@@ -27,5 +26,5 @@ export async function loadPrices() {
 
 export async function buyTip(sku) {
   await loadPrices();
-  await requestPurchase({ request: { apple: { sku }, google: { skus: [sku] } }, type: 'in-app' });
+  await requestPurchase({ request: { apple: { sku } }, type: 'in-app' });
 }

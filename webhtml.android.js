@@ -2,7 +2,7 @@ import HTML from './html';
 
 // The web UI was written for iPhone + Apple Health. On Android the same screens
 // read Health Connect instead, so swap the wording, point the "Open Health"
-// button at Health Connect. Tips are sold through Google Play (iap.android.js).
+// button at Health Connect and hide the App Store tip buttons.
 const SWAPS = [
   ['Відкрий «Здоров’я» → профіль → Програми → VeltroUp і увімкни всі пункти.', 'Натисни «Відкрити Health Connect» і дозволь VeltroUp читати всі дані.'],
   ['Витрачену енергію рахує Apple Watch або iPhone. Спожите потрапляє в «Здоров’я» з додатку для підрахунку їжі.',
@@ -23,7 +23,8 @@ const SWAPS = [
   ['на твоєму iPhone', 'на твоєму телефоні'],
   ['on your iPhone', 'on your phone'],
 ];
+const HIDE_TIPS = '<script>document.addEventListener("DOMContentLoaded",function(){var b=document.querySelector(".tipb");if(b&&b.parentNode)b.parentNode.style.display="none"});</script>';
 
 let html = HTML;
 for (const [a, b] of SWAPS) html = html.split(a).join(b);
-export default html;
+export default html.replace('</head>', HIDE_TIPS + '</head>');
