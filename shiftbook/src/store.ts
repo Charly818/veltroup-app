@@ -114,3 +114,7 @@ export function importIncoming(list: Incoming[]) {
   });
   return fresh.length;
 }
+export const addTxns = (list: Txn[]) => setState(s => {
+  const have = new Set(s.txns.map(x => x.id));
+  return { txns: [...list.filter(x => !have.has(x.id)), ...s.txns] };
+});

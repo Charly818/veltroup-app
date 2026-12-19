@@ -57,6 +57,9 @@ const uk = {
   nextPay: 'Наступна оплата', autoPost: 'Записувати витрату автоматично', autoPostHint: 'У день оплати витрата з’явиться сама', active: 'Активна',
   deleteSubQ: 'Видалити підписку? Уже записані витрати залишаться.', subsMonthly: 'на місяць', upcoming: 'Найближчі оплати', inDays: 'через {n} дн.', todayL: 'сьогодні', tomorrow: 'завтра',
   foundSubs: 'Схоже на підписки', addAsSub: 'Додати', noSubs: 'Підписок ще немає',
+  stmtTitle: 'Імпорт виписки', stmtShort: 'Виписка', stmtPick: 'Обрати файл виписки', stmtHint: 'CSV або Excel (XLS, XLSX) з банку: monobank, Privat24, ПУМБ, Revolut, Wise та інші. Категорії визначимо самі, дублікати пропустимо.',
+  stmtHow: 'monobank: картка → Виписка → обрати період → CSV або XLS. Privat24: Картка → Виписка → Експорт → Excel.', stmtPdf: 'PDF поки не підтримується. Експортуйте виписку у CSV або Excel.', stmtFormat: 'Не вдалося прочитати файл. Потрібна таблиця з колонками дати, суми й опису.', stmtEmpty: 'У файлі немає операцій.',
+  stmtNew: 'Нових', stmtDup: 'Уже є', stmtTransfer: 'Перекази між своїми', stmtSave: 'Додати {n}', stmtDone: 'Додано операцій: {n}', stmtSelectAll: 'Усі', stmtSelectNone: 'Жодної', dupBadge: 'дублікат', transferBadge: 'переказ',
   autoTitle: 'Автозапис оплат', autoShort: 'Автозапис', subsShort: 'Підписки', autoOn: 'Увімкнено', autoOff: 'Не налаштовано', autoSetup: 'Налаштувати',
   apHint: 'Оплатили Apple Pay — витрата сама з’явиться в потрібній категорії.',
   apSteps: [
@@ -143,6 +146,9 @@ const en: Dict = {
   nextPay: 'Next payment', autoPost: 'Record the expense automatically', autoPostHint: 'The expense appears on the payment day', active: 'Active',
   deleteSubQ: 'Delete this subscription? Expenses already recorded stay.', subsMonthly: 'per month', upcoming: 'Upcoming payments', inDays: 'in {n} d', todayL: 'today', tomorrow: 'tomorrow',
   foundSubs: 'Looks like subscriptions', addAsSub: 'Add', noSubs: 'No subscriptions yet',
+  stmtTitle: 'Import statement', stmtShort: 'Statement', stmtPick: 'Choose statement file', stmtHint: 'CSV or Excel (XLS, XLSX) from your bank: monobank, Privat24, Revolut, Wise and others. We set categories and skip duplicates.',
+  stmtHow: 'In your banking app open the card or account statement, pick a period and export CSV or Excel.', stmtPdf: 'PDF is not supported yet. Export the statement as CSV or Excel.', stmtFormat: 'Could not read the file. It needs a table with date, amount and description columns.', stmtEmpty: 'No transactions in the file.',
+  stmtNew: 'New', stmtDup: 'Already there', stmtTransfer: 'Own transfers', stmtSave: 'Add {n}', stmtDone: 'Transactions added: {n}', stmtSelectAll: 'All', stmtSelectNone: 'None', dupBadge: 'duplicate', transferBadge: 'transfer',
   autoTitle: 'Automatic capture', autoShort: 'Auto-capture', subsShort: 'Subscriptions', autoOn: 'On', autoOff: 'Not set up', autoSetup: 'Set up',
   apHint: 'Pay with Apple Pay and the expense lands in the right category by itself.',
   apSteps: [

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { lastImportCount, onImported } from '../autoCapture';
-import { AutoSheet, CatIcon, catName, CatsSheet, daysUntil, SubsSheet, TxnEditor, TxnTarget, whenLabel } from '../components/MoneySheets';
+import { AutoSheet, CatIcon, catName, CatsSheet, ImportSheet, daysUntil, SubsSheet, TxnEditor, TxnTarget, whenLabel } from '../components/MoneySheets';
 import { Card, Segmented, tap } from '../components/ui';
 import { exportOpsCsv } from '../export';
 import { addMonths, calcAll, dayKey, fmtMoney, hhmm, startOfMonth, totals } from '../model';
@@ -21,7 +21,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
   const [view, setView] = useState<View3>('cats');
   const [filter, setFilter] = useState<Filter>({});
   const [edit, setEdit] = useState<TxnTarget>(null);
-  const [sheet, setSheet] = useState<'cats' | 'subs' | 'auto' | null>(null);
+  const [sheet, setSheet] = useState<'cats' | 'subs' | 'auto' | 'import' | null>(null);
   const [toast, setToast] = useState(lastImportCount());
   useEffect(() => onImported(n => setToast(n)), []);
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(0), 4000); return () => clearTimeout(id); }, [toast]);
@@ -145,6 +145,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
         <View style={st.quick}>
           <Quick icon="pricetags-outline" label={t.cats} onPress={() => setSheet('cats')} />
           <Quick icon="repeat-outline" label={t.subsShort} onPress={() => setSheet('subs')} />
+          <Quick icon="document-text-outline" label={t.stmtShort} onPress={() => setSheet('import')} />
           <Quick icon={Platform.OS === 'android' ? 'notifications-outline' : 'logo-apple'} label={t.autoShort} onPress={() => setSheet('auto')} dot={!hasAuto} />
         </View>
 
@@ -266,6 +267,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
       <CatsSheet visible={sheet === 'cats'} onClose={() => setSheet(null)} />
       <SubsSheet visible={sheet === 'subs'} onClose={() => setSheet(null)} />
       <AutoSheet visible={sheet === 'auto'} onClose={() => setSheet(null)} />
+      <ImportSheet visible={sheet === 'import'} onClose={() => setSheet(null)} onDone={n => { setToast(n); setView('ops'); }} />
     </View>
   );
 }
@@ -339,7 +341,7 @@ const st = StyleSheet.create({
   reviewS: { color: '#111', opacity: 0.75, fontSize: 13, marginTop: 1 },
   quick: { flexDirection: 'row', gap: 10 },
   qBtn: { flex: 1, alignItems: 'center', gap: 6, backgroundColor: C.card, borderRadius: 16, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-  qT: { color: C.text, fontSize: 13, fontWeight: '600' },
+  qT: { color: C.text, fontSize: 12, fontWeight: '600' },
   qDot: { position: 'absolute', top: 8, right: 12, width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
   cardH: { color: C.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   autoIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },

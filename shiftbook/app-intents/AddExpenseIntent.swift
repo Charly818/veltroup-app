@@ -32,7 +32,7 @@ struct AddExpenseIntent: AppIntent {
   }
 
   @MainActor
-  func perform() async throws -> some IntentResult & ProvidesDialog {
+  func perform() async throws -> some IntentResult {
     var params: AppIntentParams = [
       "text": .string(amount),
       "merchant": .string(merchant),
@@ -40,7 +40,7 @@ struct AddExpenseIntent: AppIntent {
     ]
     if let card = card, !card.isEmpty { params["card"] = .string(card) }
     await AppIntentDispatcher.shared.dispatch(name: "addExpense", params: params)
-    return .result(dialog: "Shiftbook: \(merchant.isEmpty ? amount : merchant)")
+    return .result()
   }
 }
 
@@ -61,12 +61,12 @@ struct AddIncomeIntent: AppIntent {
   }
 
   @MainActor
-  func perform() async throws -> some IntentResult & ProvidesDialog {
+  func perform() async throws -> some IntentResult {
     await AppIntentDispatcher.shared.dispatch(name: "addIncome", params: [
       "text": .string(amount),
       "merchant": .string(merchant),
       "ts": .double(Date().timeIntervalSince1970 * 1000),
     ])
-    return .result(dialog: "Shiftbook: +\(amount)")
+    return .result()
   }
 }

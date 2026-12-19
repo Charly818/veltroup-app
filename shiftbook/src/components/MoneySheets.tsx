@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File as FSFile } from 'expo-file-system';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { BankNotifs } from '../autoCapture';
@@ -8,8 +10,9 @@ import {
   CAT_COLORS, CAT_ICONS, Category, detectSubs, guessCategory, monthlyCost, normMerchant, OTHER_EXP, OTHER_INC, Sub, SubPeriod, Txn, TxnKind,
 } from '../money';
 import { NumInput } from '../screens/Settings';
+import { parseStatement, rowsToTxns, StmtRow } from '../statement';
 import {
-  deleteCat, deleteSub, deleteTxn, learnRule, postSubs, updateSettings, upsertCat, upsertSub, upsertTxn, useStore, useT,
+  addTxns, deleteCat, deleteSub, deleteTxn, learnRule, postSubs, updateSettings, upsertCat, upsertSub, upsertTxn, useStore, useT,
 } from '../store';
 import { C, num } from '../theme';
 import { Btn, Card, confirm, DateTimeField, Field, Label, Row, Segmented, Sep, Sheet, tap } from './ui';
@@ -456,3 +459,112 @@ const st = StyleSheet.create({
   okRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 8 },
   okT: { color: C.money, fontSize: 16, fontWeight: '700' },
 });
+
+// ---------------- bank statement import ----------------
+export function ImportSheet({ visible, onClose, onDone }: { visible: boolean; onClose: () => void; onDone: (n: number) => void }) {
+  const t = useT();
+  const { txns, rules, cats, settings } = useStore();
+  const [rows, setRows] = useState<StmtRow[] | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pickFor, setPickFor] = useState<string | null>(null);
+  const catById = useMemo(() => new Map(cats.map(c => [c.id, c])), [cats]);
+  useEffect(() => { if (visible) { setRows(null); setErr(''); } }, [visible]);
+
+  async function pick() {
+    setErr('');
+    const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: '*/*' }).catch(() => null);
+    if (!r || r.canceled || !r.assets?.[0]) return;
+    setBusy(true);
+    try {
+      const a = r.assets[0];
+      const bytes = Platform.OS === 'web' && a.file ? new Uint8Array(await a.file.arrayBuffer()) : await new FSFile(a.uri).bytes();
+      const res = parseStatement(bytes, txns, rules, cats);
+      if (res.error) setErr(res.error === 'pdf' ? t.stmtPdf : res.error === 'empty' ? t.stmtEmpty : t.stmtFormat);
+      else setRows(res.rows);
+    } catch { setErr(t.stmtFormat); }
+    setBusy(false);
+  }
+  const sel = rows?.filter(r => r.selected).length ?? 0;
+  const save = () => {
+    if (!rows || !sel) return;
+    addTxns(rowsToTxns(rows));
+    onDone(sel); onClose();
+  };
+  const toggle = (k: string) => setRows(rs => rs!.map(r => (r.key === k ? { ...r, selected: !r.selected } : r)));
+  const setAll = (v: boolean) => setRows(rs => rs!.map(r => ({ ...r, selected: v && !r.dup })));
+  const cur = settings.currency;
+  const pickRow = rows?.find(r => r.key === pickFor);
+
+  return (
+    <Sheet visible={visible} title={t.stmtTitle} onClose={onClose} onSave={rows ? save : undefined} saveLabel={t.stmtSave.replace('{n}', String(sel))} cancelLabel={t.cancel}>
+      {!rows ? (
+        <>
+          <View style={st.hero}>
+            <View style={st.heroIcon}><Ionicons name="document-text" size={30} color="#111" /></View>
+            <Text style={st.heroT}>{t.stmtHint}</Text>
+          </View>
+          <Btn icon="folder-open-outline" title={busy ? '…' : t.stmtPick} onPress={pick} />
+          {err ? <Text style={{ color: C.danger, textAlign: 'center' }}>{err}</Text> : null}
+          <Text style={st.note}>{t.stmtHow}</Text>
+        </>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Stat label={t.stmtNew} v={rows.filter(r => !r.dup && !r.transfer).length} color={C.money} />
+            <Stat label={t.stmtDup} v={rows.filter(r => r.dup).length} />
+            <Stat label={t.stmtTransfer} v={rows.filter(r => r.transfer && !r.dup).length} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn small kind="ghost" title={t.stmtSelectAll} onPress={() => setAll(true)} />
+            <Btn small kind="ghost" title={t.stmtSelectNone} onPress={() => setAll(false)} />
+          </View>
+          <Card style={{ padding: 0 }}>
+            {rows.slice(0, 400).map((r, i) => {
+              const c = catById.get(r.catId);
+              const d = new Date(r.ts);
+              return (
+                <View key={r.key}>
+                  {i > 0 && <Sep />}
+                  <View style={[st.catRow, !r.selected && { opacity: 0.45 }]}>
+                    <Pressable hitSlop={6} onPress={() => { tap(); toggle(r.key); }}>
+                      <Ionicons name={r.selected ? 'checkbox' : 'square-outline'} size={22} color={r.selected ? C.accent : C.muted} />
+                    </Pressable>
+                    <Pressable hitSlop={4} onPress={() => { tap(); setPickFor(r.key); }}><CatIcon cat={c} size={32} /></Pressable>
+                    <Pressable style={{ flex: 1 }} onPress={() => { tap(); toggle(r.key); }}>
+                      <Text style={st.catRowT} numberOfLines={1}>{r.merchant || catName(c, t)}</Text>
+                      <Text style={[st.catRowS, !r.guessed && r.kind === 'exp' && { color: C.accent }]} numberOfLines={1}>
+                        {d.getDate()} {t.monthsGen[d.getMonth()]} · {r.kind === 'exp' && !r.guessed ? t.needCat : catName(c, t)}
+                        {r.dup ? ` · ${t.dupBadge}` : r.transfer ? ` · ${t.transferBadge}` : ''}
+                      </Text>
+                    </Pressable>
+                    <Text style={[st.amt, num, r.kind === 'inc' && { color: C.money }]}>{r.kind === 'exp' ? '−' : '+'}{fmtMoney(r.amount, cur)}</Text>
+                  </View>
+                </View>
+              );
+            })}
+          </Card>
+        </>
+      )}
+      <Sheet visible={!!pickRow} title={t.category} onClose={() => setPickFor(null)} cancelLabel={t.close}>
+        {pickRow && <Text style={st.catRowT}>{pickRow.merchant}</Text>}
+        {pickRow && (
+          <CatChips cats={cats} kind={pickRow.kind} value={pickRow.catId} t={t} onChange={id => {
+            const m = normMerchant(pickRow.merchant);
+            // same merchant in this file gets the same category
+            setRows(rs => rs!.map(r => (r.key === pickRow.key || (m && normMerchant(r.merchant) === m && r.kind === pickRow.kind) ? { ...r, catId: id, guessed: true } : r)));
+            if (m && pickRow.kind === 'exp') learnRule(pickRow.merchant, id);
+            setPickFor(null);
+          }} />
+        )}
+      </Sheet>
+    </Sheet>
+  );
+}
+
+const Stat = ({ label, v, color }: { label: string; v: number; color?: string }) => (
+  <Card style={{ flex: 1, padding: 12 }}>
+    <Text style={st.catRowS}>{label}</Text>
+    <Text style={[st.big, num, { fontSize: 22 }, color ? { color } : null]}>{v}</Text>
+  </Card>
+);
