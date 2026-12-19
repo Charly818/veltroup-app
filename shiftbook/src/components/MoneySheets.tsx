@@ -393,7 +393,7 @@ export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () 
       </View>
       {!android && shortcutUrl ? (
         <View style={{ gap: 8 }}>
-          <Btn icon="download-outline" title={t.apInstall} onPress={() => Linking.openURL(shortcutUrl).catch(() => {})} />
+          <Btn icon="download-outline" title={t.apInstall} onPress={() => { updateSettings({ autoCardHidden: true }); Linking.openURL(shortcutUrl).catch(() => {}); }} />
           <Text style={st.note}>{t.apInstallHint}</Text>
           <Label>{t.apManual}</Label>
         </View>
@@ -410,7 +410,7 @@ export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () 
         <>
           {enabled
             ? <View style={st.okRow}><Ionicons name="checkmark-circle" size={22} color={C.money} /><Text style={st.okT}>{t.anEnabled}</Text></View>
-            : <Btn icon="notifications-outline" title={t.anGrant} onPress={() => BankNotifs.openSettings()} />}
+            : <Btn icon="notifications-outline" title={t.anGrant} onPress={() => { updateSettings({ autoCardHidden: true }); BankNotifs.openSettings(); }} />}
           <Card style={{ padding: 0 }}>
             <Row label={t.anAllApps} sub={t.anAllAppsHint}>
               <Switch value={allApps} onValueChange={v => { tap(); BankNotifs.setAllApps(v); setAllAppsState(v); }} trackColor={{ true: C.money, false: C.card2 }} />
@@ -421,7 +421,7 @@ export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () 
       ) : (
         <>
           <Text style={st.note}>{t.apAlt}</Text>
-          <Btn kind={shortcutUrl ? 'ghost' : 'primary'} icon="open-outline" title={t.apOpen} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} />
+          <Btn kind={shortcutUrl ? 'ghost' : 'primary'} icon="open-outline" title={t.apOpen} onPress={() => { updateSettings({ autoCardHidden: true }); Linking.openURL('shortcuts://').catch(() => {}); }} />
           <Text style={st.note}>{t.apNote}</Text>
           <Text style={st.note}>{t.apPrivacy}</Text>
         </>

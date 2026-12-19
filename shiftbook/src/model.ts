@@ -10,7 +10,7 @@ export type Settings = {
   otEnabled: boolean; otAfter: number; otMult: number;
   weekendEnabled: boolean; weekendMult: number;
   rounding: number; goal: number; timer: boolean;
-  budget: number; moneyShifts: boolean;
+  budget: number; moneyShifts: boolean; autoCardHidden?: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   currency: '₴', lang: 'auto', otEnabled: false, otAfter: 8, otMult: 1.5,

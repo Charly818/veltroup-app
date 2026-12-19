@@ -7,7 +7,7 @@ import { Card, Segmented, tap } from '../components/ui';
 import { exportOpsCsv } from '../export';
 import { addMonths, calcAll, dayKey, fmtMoney, hhmm, startOfMonth, totals } from '../model';
 import { Category, normMerchant, Txn } from '../money';
-import { useStore, useT } from '../store';
+import { updateSettings, useStore, useT } from '../store';
 import { C, num } from '../theme';
 
 type View3 = 'cats' | 'merchants' | 'ops';
@@ -163,7 +163,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
           </Card>
         )}
 
-        {!hasAuto && !month.length && (
+        {!hasAuto && !settings.autoCardHidden && (
           <Pressable onPress={() => { tap(); setSheet('auto'); }}>
             <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
               <View style={st.autoIcon}><Ionicons name={Platform.OS === 'android' ? 'notifications' : 'logo-apple'} size={22} color="#111" /></View>
@@ -171,7 +171,9 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
                 <Text style={st.lineT}>{t.autoTitle}</Text>
                 <Text style={st.lineS2}>{Platform.OS === 'android' ? t.anHint : t.apHint}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={C.dim} />
+              <Pressable hitSlop={12} onPress={() => { tap(); updateSettings({ autoCardHidden: true }); }}>
+                <Ionicons name="close" size={20} color={C.muted} />
+              </Pressable>
             </Card>
           </Pressable>
         )}
