@@ -1,4 +1,4 @@
-// Pushes the current month's money figures to the home screen widget (iOS) when data changes.
+// Pushes the current month's money figures to the home screen widget (iOS + Android) when data changes.
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { addMonths, calcAll, fmtMoney, startOfMonth, totals } from '../model';
@@ -9,7 +9,7 @@ export function useWidgetSync() {
   const { loaded, txns, shifts, rates, settings } = useStore();
   const t = useT();
   useEffect(() => {
-    if (!loaded || Platform.OS !== 'ios') return;
+    if (!loaded || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
     const id = setTimeout(() => {
       try {
         const from = startOfMonth(Date.now()), to = addMonths(from, 1);

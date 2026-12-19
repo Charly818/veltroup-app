@@ -50,9 +50,7 @@
       },
       "android": {
         "exclude": [
-          "expo-app-intents",
-          "@expo/ui",
-          "expo-widgets"
+          "expo-app-intents"
         ]
       }
     }

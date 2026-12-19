@@ -62,9 +62,17 @@
                   "systemSmall",
                   "systemMedium"
                 ]
+              },
+              "android": {
+                "minWidth": 110,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
               }
             }
-          ]
+          ],
+          "enableAndroid": true
         }
       ]
     ],
