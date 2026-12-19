@@ -9,6 +9,7 @@
     "web": "expo start --web"
   },
   "dependencies": {
+    "@expo/ui": "~58.2.0",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "^9.2.1",
@@ -25,6 +26,7 @@
     "expo-sharing": "~58.0.24",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
+    "expo-widgets": "~58.0.34",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -49,7 +51,8 @@
       "android": {
         "exclude": [
           "expo-app-intents",
-          "@expo/ui"
+          "@expo/ui",
+          "expo-widgets"
         ]
       }
     }

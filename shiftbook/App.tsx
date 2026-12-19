@@ -9,6 +9,7 @@ import { AdBanner, initMonetization } from './src/monetize';
 import { Journal } from './src/screens/Journal';
 import { Money } from './src/screens/Money';
 import { useAutoCapture, useBankNotifications } from './src/autoCapture';
+import { useWidgetSync } from './src/widgets/sync';
 import { Rates } from './src/screens/Rates';
 import { Settings } from './src/screens/Settings';
 import { Today } from './src/screens/Today';
@@ -88,6 +89,7 @@ const st = StyleSheet.create({
 function AutoCapture() {
   useAutoCapture();
   useBankNotifications();
+  useWidgetSync();
   useEffect(() => {
     const sub = AppState.addEventListener('change', s => { if (s === 'active') postSubs(); });
     return () => sub.remove();

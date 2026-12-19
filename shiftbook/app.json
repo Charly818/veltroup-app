@@ -48,7 +48,25 @@
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ],
-      "expo-app-intents"
+      "expo-app-intents",
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "MoneyWidget",
+              "displayName": "Shiftbook: гроші",
+              "description": "Залишок, доходи, витрати й бюджет за місяць",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     ],
     "owner": "ch4r1y",
     "extra": {
@@ -62,6 +80,7 @@
           "app-intents"
         ]
       }
-    }
+    },
+    "scheme": "shiftbook"
   }
 }
