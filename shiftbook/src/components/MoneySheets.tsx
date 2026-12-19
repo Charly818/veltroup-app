@@ -341,6 +341,33 @@ export function SubsSheet({ visible, onClose }: { visible: boolean; onClose: () 
 }
 
 // ---------------- automatic capture setup ----------------
+// Link to the shared iCloud shortcut with the ready automation. Kept in the repo, so it can be set without a new build.
+const REMOTE = [
+  'https://raw.githubusercontent.com/Charly818/veltroup-app/main/shiftbook/remote.json',
+  'https://raw.githubusercontent.com/Charly818/veltroup-app/claude/project-thread-08o9sq/shiftbook/remote.json',
+];
+let cachedUrl = '';
+function useShortcutUrl(enabled: boolean) {
+  const [url, setUrl] = useState(cachedUrl);
+  useEffect(() => {
+    if (!enabled || cachedUrl) return;
+    let alive = true;
+    (async () => {
+      for (const u of REMOTE) {
+        try {
+          const r = await fetch(u, { cache: 'no-store' });
+          if (!r.ok) continue;
+          const j = await r.json();
+          const v = typeof j?.applePayShortcut === 'string' ? j.applePayShortcut : '';
+          if (/^https:\/\/(www\.)?icloud\.com\/shortcuts\//.test(v)) { cachedUrl = v; if (alive) setUrl(v); return; }
+        } catch {}
+      }
+    })();
+    return () => { alive = false; };
+  }, [enabled]);
+  return url;
+}
+
 export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const t = useT();
   const [enabled, setEnabled] = useState(false);
@@ -353,6 +380,7 @@ export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () 
     return () => clearInterval(id);
   }, [visible]);
   const android = Platform.OS === 'android';
+  const shortcutUrl = useShortcutUrl(visible && !android);
   const steps = android ? t.anSteps : t.apSteps;
   return (
     <Sheet visible={visible} title={t.autoTitle} onClose={onClose} cancelLabel={t.close}>
@@ -360,6 +388,13 @@ export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () 
         <View style={st.heroIcon}><Ionicons name={android ? 'notifications' : 'logo-apple'} size={30} color="#111" /></View>
         <Text style={st.heroT}>{android ? t.anHint : t.apHint}</Text>
       </View>
+      {!android && shortcutUrl ? (
+        <View style={{ gap: 8 }}>
+          <Btn icon="download-outline" title={t.apInstall} onPress={() => Linking.openURL(shortcutUrl).catch(() => {})} />
+          <Text style={st.note}>{t.apInstallHint}</Text>
+          <Label>{t.apManual}</Label>
+        </View>
+      ) : null}
       <Card style={{ gap: 14 }}>
         {steps.map((s, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
@@ -382,7 +417,8 @@ export function AutoSheet({ visible, onClose }: { visible: boolean; onClose: () 
         </>
       ) : (
         <>
-          <Btn icon="open-outline" title={t.apOpen} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} />
+          <Text style={st.note}>{t.apAlt}</Text>
+          <Btn kind={shortcutUrl ? 'ghost' : 'primary'} icon="open-outline" title={t.apOpen} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} />
           <Text style={st.note}>{t.apNote}</Text>
           <Text style={st.note}>{t.apPrivacy}</Text>
         </>

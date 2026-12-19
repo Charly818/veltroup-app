@@ -3,7 +3,7 @@
 // which queues the payment natively; here we file the queue into the journal. Android: see notifications.android.ts.
 import * as AppIntents from 'expo-app-intents';
 import { Platform } from 'react-native';
-import { parseAmount } from './money';
+import { parsePaymentText } from './bankParse';
 import { importIncoming, Incoming } from './store';
 
 export const appIntentsAvailable = () => Platform.OS === 'ios' && AppIntents.isAvailable();
@@ -20,13 +20,16 @@ export function useAutoCapture() {
     for (const inv of pending) {
       if (inv.name !== 'addExpense' && inv.name !== 'addIncome') { done.push(inv.id); continue; }
       const p = inv.params as Record<string, unknown>;
-      const amount = parseAmount(p.amount);
-      if (amount > 0) {
+      const raw = typeof p.text === 'string' ? p.text : typeof p.amount === 'number' ? String(p.amount) : typeof p.amount === 'string' ? p.amount : '';
+      const parsed = parsePaymentText(raw);
+      if (parsed && parsed.amount > 0) {
+        const given = typeof p.merchant === 'string' ? p.merchant.trim() : '';
         list.push({
-          id: inv.id, amount, merchant: typeof p.merchant === 'string' ? p.merchant : '',
+          id: inv.id, amount: parsed.amount, merchant: given || parsed.merchant,
           card: typeof p.card === 'string' ? p.card : undefined,
           ts: typeof p.ts === 'number' ? p.ts : inv.createdAt || Date.now(),
-          kind: inv.name === 'addIncome' ? 'inc' : 'exp', source: 'applepay',
+          // a refund in a Wallet notification counts as income even when it came through "Add Expense"
+          kind: inv.name === 'addIncome' || parsed.kind === 'inc' ? 'inc' : 'exp', source: 'applepay',
         });
       }
       done.push(inv.id);
