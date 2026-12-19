@@ -17,32 +17,35 @@ const MoneyWidget = (p: MoneyWidgetProps, env: { widgetFamily?: string }) => {
   const red = '#FF5A6A';
   const amber = '#FFB547';
   const small = env.widgetFamily === 'systemSmall';
-  return (
-    <VStack alignment="leading" spacing={small ? 4 : 6}
-      modifiers={[containerBackground(bg, 'widget'), frame({ maxWidth: 10000, maxHeight: 10000, alignment: 'topLeading' }), widgetURL('shiftbook://money')]}>
-      <HStack>
-        <Text modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(amber)]}>{p.title}</Text>
+  if (small) {
+    return (
+      <VStack alignment="center" spacing={4}
+        modifiers={[containerBackground(bg, 'widget'), frame({ maxWidth: 10000, maxHeight: 10000 }), widgetURL('shiftbook://money')]}>
+        <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(muted)]}>{p.month}</Text>
         <Spacer />
-        <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(muted)]}>{p.month}</Text>
-      </HStack>
-      <Spacer />
-      <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(muted)]}>{p.leftLabel}</Text>
-      <Text modifiers={[font({ size: small ? 24 : 30, weight: 'heavy', design: 'rounded' }), foregroundStyle(p.leftNeg ? red : green), lineLimit(1), minimumScaleFactor(0.5)]}>{p.left}</Text>
-      {small ? (
+        <Text modifiers={[font({ size: 34, weight: 'heavy', design: 'rounded' }), foregroundStyle(p.leftNeg ? red : green), lineLimit(1), minimumScaleFactor(0.4)]}>{p.left}</Text>
+        <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(muted), lineLimit(1)]}>{p.leftLabel}</Text>
+        <Spacer />
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle('#F4F5F7'), lineLimit(1), minimumScaleFactor(0.6)]}>{`${p.spentLabel} ${p.spent}`}</Text>
-      ) : (
-        <HStack spacing={14}>
-          <VStack alignment="leading" spacing={1}>
-            <Text modifiers={[font({ size: 11 }), foregroundStyle(muted)]}>{p.incomeLabel}</Text>
-            <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(green), lineLimit(1), minimumScaleFactor(0.6)]}>{p.income}</Text>
-          </VStack>
-          <VStack alignment="leading" spacing={1}>
-            <Text modifiers={[font({ size: 11 }), foregroundStyle(muted)]}>{p.spentLabel}</Text>
-            <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle('#F4F5F7'), lineLimit(1), minimumScaleFactor(0.6)]}>{p.spent}</Text>
-          </VStack>
-          <Spacer />
-        </HStack>
-      )}
+      </VStack>
+    );
+  }
+  return (
+    <VStack alignment="leading" spacing={6}
+      modifiers={[containerBackground(bg, 'widget'), frame({ maxWidth: 10000, maxHeight: 10000, alignment: 'topLeading' }), widgetURL('shiftbook://money')]}>
+      <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(muted)]}>{p.month}</Text>
+      <Spacer />
+      <HStack alignment="bottom" spacing={14}>
+        <VStack alignment="leading" spacing={0}>
+          <Text modifiers={[font({ size: 34, weight: 'heavy', design: 'rounded' }), foregroundStyle(p.leftNeg ? red : green), lineLimit(1), minimumScaleFactor(0.5)]}>{p.left}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(muted)]}>{p.leftLabel}</Text>
+        </VStack>
+        <Spacer />
+        <VStack alignment="trailing" spacing={4}>
+          <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(green), lineLimit(1), minimumScaleFactor(0.6)]}>{`+${p.income}`}</Text>
+          <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle('#F4F5F7'), lineLimit(1), minimumScaleFactor(0.6)]}>{`−${p.spent}`}</Text>
+        </VStack>
+      </HStack>
       {p.budget >= 0 ? (
         <VStack alignment="leading" spacing={3}>
           <ProgressView value={p.budget > 1 ? 1 : p.budget} modifiers={[tint(p.budget > 1 ? red : p.budget > 0.85 ? amber : green)]} />
