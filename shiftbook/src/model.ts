@@ -10,10 +10,12 @@ export type Settings = {
   otEnabled: boolean; otAfter: number; otMult: number;
   weekendEnabled: boolean; weekendMult: number;
   rounding: number; goal: number; timer: boolean;
+  budget: number; moneyShifts: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   currency: '₴', lang: 'auto', otEnabled: false, otAfter: 8, otMult: 1.5,
   weekendEnabled: false, weekendMult: 1.5, rounding: 0, goal: 0, timer: false,
+  budget: 0, moneyShifts: true,
 };
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

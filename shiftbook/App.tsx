@@ -7,13 +7,16 @@ import { EditTarget, ShiftEditor } from './src/components/ShiftEditor';
 import { ConfirmHost, tap } from './src/components/ui';
 import { AdBanner, initMonetization } from './src/monetize';
 import { Journal } from './src/screens/Journal';
+import { Money } from './src/screens/Money';
+import { useAutoCapture, useBankNotifications } from './src/autoCapture';
 import { Rates } from './src/screens/Rates';
 import { Settings } from './src/screens/Settings';
 import { Today } from './src/screens/Today';
-import { load, useStore, useT } from './src/store';
+import { load, postSubs, useStore, useT } from './src/store';
+import { AppState } from 'react-native';
 import { C } from './src/theme';
 
-type Tab = 'today' | 'journal' | 'rates' | 'settings';
+type Tab = 'today' | 'journal' | 'money' | 'rates' | 'settings';
 const TAB_H = 58;
 
 export default function App() {
@@ -41,6 +44,7 @@ function Main() {
   const tabs: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { key: 'today', label: t.tabToday, icon: 'timer-outline' },
     { key: 'journal', label: t.tabJournal, icon: 'calendar-outline' },
+    { key: 'money', label: t.tabMoney, icon: 'wallet-outline' },
     { key: 'rates', label: t.tabRates, icon: 'cash-outline' },
     { key: 'settings', label: t.tabSettings, icon: 'settings-outline' },
   ];
@@ -49,6 +53,7 @@ function Main() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {tab === 'today' || !showTabs ? <Today top={insets.top} bottom={bottom} onEdit={setEdit} />
         : tab === 'journal' ? <Journal top={insets.top} bottom={bottom} onEdit={setEdit} />
+          : tab === 'money' ? <Money top={insets.top} bottom={bottom} />
           : tab === 'rates' ? <Rates top={insets.top} bottom={bottom} />
             : <Settings top={insets.top} bottom={bottom} />}
       <View style={[st.ad, { bottom: showTabs ? barH : insets.bottom }]}><AdBanner onHeight={onAdH} /></View>
@@ -65,6 +70,7 @@ function Main() {
           })}
         </View>
       )}
+      <AutoCapture />
       <ShiftEditor target={edit} onClose={() => setEdit(null)} />
       <ConfirmHost />
     </View>
@@ -77,3 +83,14 @@ const st = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingTop: 6 },
   label: { fontSize: 11, fontWeight: '600' },
 });
+
+/** Mounted after the journal is loaded: files Apple Pay / bank-notification payments and due subscriptions. */
+function AutoCapture() {
+  useAutoCapture();
+  useBankNotifications();
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') postSubs(); });
+    return () => sub.remove();
+  }, []);
+  return null;
+}

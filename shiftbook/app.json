@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shiftbook",
     "slug": "shiftbook",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -47,12 +47,20 @@
           "androidAppId": "ca-app-pub-3354814507685952~3896292524",
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
-      ]
+      ],
+      "expo-app-intents"
     ],
     "owner": "ch4r1y",
     "extra": {
       "eas": {
         "projectId": "698a660b-0dc1-4d86-85b0-01a8e504415c"
+      }
+    },
+    "experiments": {
+      "inlineModules": {
+        "watchedDirectories": [
+          "app-intents"
+        ]
       }
     }
   }

@@ -1,0 +1,95 @@
+package com.ch4r1y.banknotifs
+
+import android.app.Notification
+import android.content.Context
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Keeps payment notifications from banking / wallet apps so Shiftbook can add them as expenses.
+ * Only notifications that contain a money amount with a currency are kept, only on the device,
+ * and only until the app reads them (at most 200).
+ */
+class BankNotificationService : NotificationListenerService() {
+  override fun onNotificationPosted(sbn: StatusBarNotification?) {
+    if (sbn == null) return
+    try {
+      val pkg = sbn.packageName ?: return
+      if (pkg == packageName) return
+      val ex = sbn.notification?.extras ?: return
+      val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+      val text = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        ?: ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+      val all = "$title $text"
+      if (!BankNotifsStore.knownApp(pkg) && !BankNotifsStore.allApps(this)) return
+      if (!MONEY.containsMatchIn(all)) return
+      BankNotifsStore.add(this, JSONObject().apply {
+        put("id", "${pkg}_${sbn.postTime}_${(title + text).hashCode()}")
+        put("app", pkg)
+        put("title", title)
+        put("text", text)
+        put("ts", sbn.postTime)
+      })
+    } catch (_: Throwable) {
+    }
+  }
+
+  companion object {
+    private val MONEY = Regex("""\d[\d\s.,]*\s?(₴|грн|uah|\$|usd|€|eur|zł|pln)|(₴|\$|€|uah|usd|eur)\s?\d""", RegexOption.IGNORE_CASE)
+  }
+}
+
+object BankNotifsStore {
+  private const val PREFS = "shiftbook_bank_notifs"
+  private const val KEY = "queue"
+  private const val ALL = "all_apps"
+
+  /** Banking and wallet apps popular in Ukraine and Europe. Other apps only when the user turns on "all apps". */
+  private val APPS = setOf(
+    "com.ftband.mono", "ua.privatbank.ap24", "ua.privatbank.p24", "com.fuib.android.spot.online", "ua.alfabank.mobile.android",
+    "ua.com.abank", "com.abank24", "ua.raiffeisen.myraif", "com.raiffeisen.online.android", "ua.oschadbank.online", "ua.oschadbank.mobile",
+    "com.izibank.app", "ua.com.sportbank", "com.ukrsibbank.client.android", "ua.pravex.online", "com.otpbank.online", "com.kredobank.mobile",
+    "com.ideabank.ua", "ua.com.ukrgasbank.online", "ua.com.trustee", "com.trustee.app", "com.sensebank.mobile", "com.monobank.mono",
+    "com.google.android.apps.walletnfcrel", "com.revolut.revolut", "com.wise.android", "com.transferwise.android", "com.paypal.android.p2pmobile",
+    "com.samsung.android.spay", "pl.pkobp.iko", "com.mbank.mobile", "pl.mbank", "com.payoneer.android", "com.n26.app",
+  )
+
+  fun knownApp(pkg: String) = pkg in APPS
+  fun allApps(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ALL, false)
+  fun setAllApps(ctx: Context, v: Boolean) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ALL, v).apply()
+
+  @Synchronized
+  fun add(ctx: Context, item: JSONObject) {
+    val arr = read(ctx)
+    for (i in 0 until arr.length()) if (arr.getJSONObject(i).optString("id") == item.optString("id")) return
+    arr.put(item)
+    val out = JSONArray()
+    val from = maxOf(0, arr.length() - 200)
+    for (i in from until arr.length()) out.put(arr.get(i))
+    write(ctx, out)
+  }
+
+  @Synchronized
+  fun read(ctx: Context): JSONArray = try {
+    JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]"))
+  } catch (_: Throwable) {
+    JSONArray()
+  }
+
+  @Synchronized
+  fun remove(ctx: Context, ids: Set<String>) {
+    val arr = read(ctx)
+    val out = JSONArray()
+    for (i in 0 until arr.length()) {
+      val o = arr.getJSONObject(i)
+      if (o.optString("id") !in ids) out.put(o)
+    }
+    write(ctx, out)
+  }
+
+  private fun write(ctx: Context, arr: JSONArray) {
+    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+  }
+}
