@@ -1,0 +1,15 @@
+#!/bin/bash
+mkdir -p logs
+while read tag pkg; do
+  [ -z "$tag" ] && continue
+  adb install -r "apks/$tag.apk" || echo "install failed $tag"
+  adb logcat -c
+  adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+  sleep 40
+  adb shell pidof "$pkg" > "logs/$tag-pid.txt" || echo DEAD > "logs/$tag-pid.txt"
+  adb exec-out screencap -p > "logs/$tag.png"
+  adb logcat -d > "logs/$tag-logcat.txt"
+  grep -nE "FATAL|AndroidRuntime|ReactNativeJS|Exception" "logs/$tag-logcat.txt" | head -60
+  adb shell am force-stop "$pkg"
+done < ci/crash-test.txt
+true
