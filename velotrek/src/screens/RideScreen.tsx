@@ -4,8 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, Animated, LayoutAnimation, Pressable, StyleSheet, Text, View,
+  Alert, Animated, LayoutAnimation, PanResponder, Platform, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { MapView, MapViewRef } from '../map';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,11 @@ import {
   finish, onSplit, pause, requestPermissions, resume, start, totalMs, useRide,
 } from '../tracker';
 
+// Apple Maps (react-native-maps на iOS) ігнорує `zoom` у камері, розуміє лише висоту в метрах.
+// ~900 м ≈ zoom 16 — видно вулиці навколо.
+const CLOSE = Platform.OS === 'ios' ? { altitude: 900 } : { zoom: 16 };
+const PANEL_KEY = 'ride:panelCollapsed';
+
 type Props = {
   onFinished: (r: Ride) => void; week: { km: number; rides: number }; bottomInset: number;
   mapTheme: MapTheme; userMarker: UserMarker;
@@ -39,6 +45,32 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const active = ride.status !== 'idle';
 
+  // панель під час поїздки можна згорнути до компактної смужки, щоб бачити карту
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(PANEL_KEY).then(v => v === '1' && setCollapsed(true)).catch(() => {});
+  }, []);
+  const setPanel = (c: boolean) => {
+    if (c === collapsedRef.current) return;
+    LayoutAnimation.configureNext(LayoutAnimation.create(260, 'easeInEaseOut', 'opacity'));
+    Haptics.selectionAsync();
+    setCollapsed(c);
+    AsyncStorage.setItem(PANEL_KEY, c ? '1' : '0').catch(() => {});
+  };
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+  const setPanelRef = useRef(setPanel);
+  setPanelRef.current = setPanel;
+  // свайп униз — згорнути, угору — розгорнути; тап по ручці — перемкнути
+  const drag = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 24) setPanelRef.current(true);
+      else if (g.dy < -24) setPanelRef.current(false);
+    },
+  })).current;
+  const small = active && collapsed;
+
   // власна стрілка замість системної крапки
   const arrow = userMarker === 'arrow';
   const me = useMyLocation(arrow, ride.status);
@@ -51,9 +83,17 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
   useEffect(() => {
     if (!arrow || !follow || lat == null || lon == null) return;
     const center = { latitude: lat, longitude: lon };
-    map.current?.animateCamera(zoomed.current ? { center } : { center, zoom: 16 }, { duration: 500 });
+    map.current?.animateCamera(zoomed.current ? { center } : { center, ...CLOSE }, { duration: 500 });
     zoomed.current = true;
-  }, [arrow, follow, lat, lon]);
+  }, [arrow, follow, lat, lon, small]);
+
+  // зі звичайною крапкою: перший раз наближаємо до себе, а не лишаємо карту на всю країну
+  const dotZoomed = useRef(false);
+  const onUserLoc = (c?: { latitude: number; longitude: number }) => {
+    if (arrow || dotZoomed.current || !c) return;
+    dotZoomed.current = true;
+    map.current?.animateCamera({ center: { latitude: c.latitude, longitude: c.longitude }, ...CLOSE }, { duration: 600 });
+  };
 
   // плавна зміна розкладки панелі між станами
   const prevStatus = useRef(ride.status);
@@ -107,7 +147,7 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
     setFollow(true);
     const last = ride.points[ride.points.length - 1];
     const p = me ?? last;
-    if (p) map.current?.animateCamera({ center: { latitude: p.lat, longitude: p.lon }, zoom: 16 }, { duration: 600 });
+    if (p) map.current?.animateCamera({ center: { latitude: p.lat, longitude: p.lon }, ...CLOSE }, { duration: 600 });
   };
 
   const t = totalMs(ride);
@@ -127,11 +167,12 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
         onUserLocationChange={e => {
           const a = e.nativeEvent.coordinate?.accuracy;
           if (a != null) setDotAcc(a);
+          onUserLoc(e.nativeEvent.coordinate);
         }}
         onRegionChangeComplete={() => {
           if (arrow) map.current?.getCamera().then(c => setCamHeading(c.heading ?? 0)).catch(() => {});
         }}
-        mapPadding={{ top: 0, left: 0, right: 0, bottom: active ? 420 : 230 }}
+        mapPadding={{ top: 0, left: 0, right: 0, bottom: !active ? 230 : small ? 130 : 420 }}
       >
         <SpeedTrack points={ride.points} version={ride.version} />
         {arrow && me && <UserArrow loc={me} mapHeading={camHeading} />}
@@ -153,9 +194,45 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
 
       <Toast msg={toast} />
 
-      <BlurView intensity={50} tint="dark" style={[styles.sheet, { paddingBottom: bottomInset + 14 }]}>
-        <View style={styles.grabber} />
-        {!active ? (
+      <BlurView intensity={50} tint="dark" style={[styles.sheet, { paddingBottom: bottomInset + (small ? 10 : 14) }]}
+        {...(active ? drag.panHandlers : {})}>
+        <View>
+          <Pressable onPress={() => active && setPanel(!collapsed)} hitSlop={{ top: 10, bottom: 6 }}
+            accessibilityRole="button" accessibilityLabel={collapsed ? 'Розгорнути панель' : 'Згорнути панель'}
+            style={styles.grabberHit}>
+            <View style={styles.grabber} />
+            {active && <Ionicons name={collapsed ? 'chevron-up' : 'chevron-down'} size={16} color={C.dim}
+              style={styles.chev} />}
+          </Pressable>
+          {small && (
+            <View style={styles.mini}>
+              <Pressable style={styles.miniStats} onPress={() => setPanel(false)}>
+                <View style={styles.miniCell}>
+                  <Text style={[styles.miniVal, { color: ride.status === 'running' ? C.accent : C.muted }]}>
+                    {kmh(ride.curSpeed).toFixed(1)}
+                  </Text>
+                  <Text style={styles.miniLbl}>км/год</Text>
+                </View>
+                <View style={styles.miniCell}>
+                  <Text style={styles.miniVal}>{fmtKm(ride.distance)}</Text>
+                  <Text style={styles.miniLbl}>км</Text>
+                </View>
+                <View style={styles.miniCell}>
+                  <Text style={styles.miniVal}>{fmtDuration(ride.movingMs)}</Text>
+                  <Text style={styles.miniLbl}>час руху</Text>
+                </View>
+              </Pressable>
+              <Pressable
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); ride.status === 'paused' ? resume() : pause(); }}
+                style={[styles.miniBtn, ride.status === 'paused' && { backgroundColor: C.accent }]}
+                accessibilityLabel={ride.status === 'paused' ? 'Далі' : 'Пауза'}>
+                <Ionicons name={ride.status === 'paused' ? 'play' : 'pause'} size={22}
+                  color={ride.status === 'paused' ? '#0A0B0D' : C.text} />
+              </Pressable>
+            </View>
+          )}
+        </View>
+        {small ? null : !active ? (
           <View style={styles.idle}>
             <View style={{ flex: 1 }}>
               <Text style={styles.hello}>{greeting()}</Text>
@@ -278,7 +355,18 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, overflow: 'hidden',
     backgroundColor: 'rgba(12,13,16,0.72)', borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border,
   },
-  grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', marginBottom: 10 },
+  grabberHit: { alignSelf: 'stretch', alignItems: 'center', paddingBottom: 10 },
+  grabber: { width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' },
+  chev: { position: 'absolute', right: 4, top: -6 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 2 },
+  miniStats: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
+  miniCell: { flex: 1, alignItems: 'center' },
+  miniVal: { color: C.text, fontSize: 22, fontWeight: '800', ...num },
+  miniLbl: { color: C.muted, fontSize: 11, fontWeight: '600', marginTop: 1 },
+  miniBtn: {
+    width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
   idle: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingLeft: 6 },
   hello: { color: C.muted, fontSize: 15, fontWeight: '600' },
   week: { color: C.text, fontSize: 22, fontWeight: '700', marginTop: 4 },

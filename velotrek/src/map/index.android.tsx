@@ -11,7 +11,7 @@ type LatLng = { latitude: number; longitude: number };
 type Padding = { top?: number; right?: number; bottom?: number; left?: number };
 
 export type MapViewRef = {
-  animateCamera(c: { center?: LatLng; zoom?: number; heading?: number }, o?: { duration?: number }): void;
+  animateCamera(c: { center?: LatLng; zoom?: number; heading?: number; altitude?: number }, o?: { duration?: number }): void;
   getCamera(): Promise<{ heading: number; zoom: number; center: LatLng }>;
   fitToCoordinates(coords: LatLng[], o?: { edgePadding?: Padding; animated?: boolean }): void;
 };

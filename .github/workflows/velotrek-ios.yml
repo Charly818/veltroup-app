@@ -1,0 +1,43 @@
+name: Velotrek iOS build to TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label
+        default: macos-26
+  push:
+    branches: [claude/project-thread-nd815o]
+    paths: ['ci/velotrek-ios.txt']
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: velotrek
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Xcode 26 timeout on slow runners
+        run: echo "FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT=120" >> $GITHUB_ENV
+      - name: Build (local on this Mac, uses EAS credentials)
+        run: npx -y eas-cli@latest build -p ios --profile production --local --non-interactive --output app.ipa
+      - name: Submit to TestFlight (only when ascAppId is set)
+        run: |
+          if ! grep -q ascAppId eas.json; then echo "No ascAppId yet, skipping submit"; exit 0; fi
+          npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velotrek-ipa
+          path: velotrek/app.ipa
+          if-no-files-found: ignore
