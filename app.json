@@ -39,6 +39,15 @@
           "androidAppId": "ca-app-pub-3354814507685952~3455282705",
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#242329"
+        }
       ]
     ],
     "extra": {
