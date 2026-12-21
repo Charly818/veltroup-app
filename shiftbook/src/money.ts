@@ -6,6 +6,8 @@ export type TxnSource = 'manual' | 'applepay' | 'notif' | 'sub';
 export type Txn = {
   id: string; ts: number; amount: number; kind: TxnKind; catId: string;
   merchant: string; note: string; source: TxnSource; card?: string; subId?: string;
+  /** foreign-currency payment: what was actually charged (amount above is converted at the NBU rate) */
+  origAmount?: number; origCur?: string;
   /** true when the category was guessed as "other" for an unknown merchant: asks the user once */
   review?: boolean;
 };

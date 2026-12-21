@@ -8,6 +8,7 @@ import { exportOpsCsv } from '../export';
 import { addMonths, calcAll, dayKey, fmtMoney, hhmm, startOfMonth, totals } from '../model';
 import { Category, normMerchant, Txn } from '../money';
 import { updateSettings, useStore, useT } from '../store';
+import { curSymbol } from '../fx';
 import { C, num } from '../theme';
 
 type View3 = 'cats' | 'merchants' | 'ops';
@@ -285,7 +286,7 @@ function TxnRow({ x, cat, cur, t, onPress }: { x: Txn; cat?: Category; cur: stri
           {auto && <Ionicons name={x.source === 'applepay' ? 'logo-apple' : 'notifications'} size={12} color={C.muted} />}
           {x.source === 'sub' && <Ionicons name="repeat" size={12} color={C.muted} />}
           <Text style={[st.lineS, x.review && { color: C.accent }]} numberOfLines={1}>
-            {x.review ? t.needCat : catName(cat, t)} · {hhmm(x.ts)}{x.note ? ` · ${x.note}` : ''}
+            {x.review ? t.needCat : catName(cat, t)} · {hhmm(x.ts)}{x.origCur && x.origAmount ? ` · ${fmtMoney(x.origAmount, curSymbol(x.origCur))}` : ''}{x.note ? ` · ${x.note}` : ''}
           </Text>
         </View>
       </View>

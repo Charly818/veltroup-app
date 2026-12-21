@@ -4,7 +4,20 @@
 import * as AppIntents from 'expo-app-intents';
 import { Platform } from 'react-native';
 import { parsePaymentText } from './bankParse';
-import { importIncoming, Incoming } from './store';
+import { convert, homeCode } from './fx';
+import { getState, importIncoming, Incoming } from './store';
+
+const RETRY_MS = 2 * 86400e3;
+/** Foreign-currency payment → app currency at the NBU rate of its day. null = no rate yet (offline), try again later. */
+async function localize(x: Incoming, cur: string | undefined, queuedAt: number): Promise<Incoming | null> {
+  const home = homeCode(getState().settings.currency);
+  if (!cur || cur === home) return x;
+  const orig = x.origCur ? { origAmount: x.origAmount, origCur: x.origCur } : { origAmount: x.amount, origCur: cur };
+  const old = Date.now() - queuedAt > RETRY_MS;
+  const v = await convert(x.amount, cur, home, x.ts, old);
+  if (v == null) return old ? { ...x, ...orig } : null;
+  return { ...x, amount: v, ...(orig.origCur === home ? { origAmount: undefined, origCur: undefined } : orig) };
+}
 
 export const appIntentsAvailable = () => Platform.OS === 'ios' && AppIntents.isAvailable();
 
@@ -24,13 +37,17 @@ export function useAutoCapture() {
       const parsed = parsePaymentText(raw);
       if (parsed && parsed.amount > 0) {
         const given = typeof p.merchant === 'string' ? p.merchant.trim() : '';
-        list.push({
+        const ts = typeof p.ts === 'number' ? p.ts : inv.createdAt || Date.now();
+        const x = await localize({
           id: inv.id, amount: parsed.amount, merchant: given || parsed.merchant,
-          card: typeof p.card === 'string' ? p.card : undefined,
-          ts: typeof p.ts === 'number' ? p.ts : inv.createdAt || Date.now(),
+          card: typeof p.card === 'string' ? p.card : undefined, ts,
           // a refund in a Wallet notification counts as income even when it came through "Add Expense"
           kind: inv.name === 'addIncome' || parsed.kind === 'inc' ? 'inc' : 'exp', source: 'applepay',
-        });
+          origAmount: parsed.origAmount, origCur: parsed.origCur,
+        }, parsed.cur, inv.createdAt || ts);
+        // no exchange rate yet (offline): leave it queued, it is filed on the next app open
+        if (!x) continue;
+        list.push(x);
       }
       done.push(inv.id);
     }
@@ -47,17 +64,24 @@ import { AppState } from 'react-native';
 import * as BankNotifs from '../modules/bank-notifs/src';
 import { parseBankNotification } from './bankParse';
 
-export function importBankNotifications(): number {
+export async function importBankNotifications(): Promise<number> {
   if (Platform.OS !== 'android' || !BankNotifs.available()) return 0;
   const pending = BankNotifs.getPending();
   if (!pending.length) return 0;
   const list: Incoming[] = [];
+  const handled: string[] = [];
   for (const n of pending) {
     const p = parseBankNotification(n.title || '', n.text || '');
-    if (p) list.push({ id: n.id, amount: p.amount, merchant: p.merchant, ts: n.ts || Date.now(), kind: p.kind, source: 'notif' });
+    if (p) {
+      const ts = n.ts || Date.now();
+      const x = await localize({ id: n.id, amount: p.amount, merchant: p.merchant, ts, kind: p.kind, source: 'notif', origAmount: p.origAmount, origCur: p.origCur }, p.cur, ts);
+      if (!x) continue; // no exchange rate yet: keep it queued
+      list.push(x);
+    }
+    handled.push(n.id);
   }
   const added = importIncoming(list);
-  BankNotifs.remove(pending.map(n => n.id));
+  BankNotifs.remove(handled);
   if (added) { lastImported = added; listeners.forEach(f => f(added)); }
   return added;
 }
@@ -65,8 +89,8 @@ export function importBankNotifications(): number {
 export function useBankNotifications() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    importBankNotifications();
-    const sub = AppState.addEventListener('change', s => { if (s === 'active') importBankNotifications(); });
+    importBankNotifications().catch(() => {});
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') importBankNotifications().catch(() => {}); });
     return () => sub.remove();
   }, []);
 }

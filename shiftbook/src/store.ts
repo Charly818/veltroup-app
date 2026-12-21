@@ -23,6 +23,7 @@ export function setState(fn: (s: State) => Partial<State>) {
   AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
   if (Platform.OS === 'web') cloudSave(data);
 }
+export const getState = () => state;
 export const useStore = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
 
 const fromData = (d: any): State => ({
@@ -94,7 +95,7 @@ export function postSubs() {
   setState(s => ({ subs, txns: [...txns.filter(x => !have.has(x.id)), ...s.txns] }));
 }
 
-export type Incoming = { id: string; amount: number; merchant: string; card?: string; ts: number; kind?: 'exp' | 'inc'; source: 'applepay' | 'notif' };
+export type Incoming = { id: string; amount: number; merchant: string; card?: string; ts: number; kind?: 'exp' | 'inc'; source: 'applepay' | 'notif'; origAmount?: number; origCur?: string };
 /** Adds automatically captured payments (Apple Pay via Shortcuts, Android bank notifications). Idempotent by id. */
 export function importIncoming(list: Incoming[]) {
   const seen = new Set(state.seen);
@@ -108,6 +109,7 @@ export function importIncoming(list: Incoming[]) {
         id: 'auto_' + x.id, ts: x.ts, amount: Math.round(x.amount * 100) / 100, kind,
         catId: guess ?? (kind === 'exp' ? OTHER_EXP : 'c_other_in'), merchant: x.merchant.trim(), note: '',
         source: x.source, card: x.card || undefined, review: kind === 'exp' && !guess,
+        ...(x.origCur ? { origAmount: x.origAmount, origCur: x.origCur } : {}),
       };
     });
     return { txns: [...add, ...s.txns], seen: [...fresh.map(x => x.id), ...s.seen].slice(0, 500) };

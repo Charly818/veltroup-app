@@ -1,16 +1,18 @@
 // Turns a bank / wallet push notification into an expense or income. Best effort: unknown formats
 // still give an amount and the notification title as merchant, and land in "needs a category".
+import { curCode } from './fx';
 import { parseAmount } from './money';
 
-const CUR = '(?:₴|грн\\.?|uah|\\$|usd|€|eur|zł|pln)';
+const CUR = '(?:₴|грн\\.?|uah|us\\$|\\$|usd|дол\\.?|€|eur|євро|£|gbp|zł|pln|chf|czk|kč)';
 const NUM = '\\d[\\d\\s\\u00a0\\u202f]*(?:[.,]\\d{1,2})?';
-const AMOUNT_RE = new RegExp(`([+\\-−–]?)\\s?(?:(${NUM})\\s?${CUR}|${CUR}\\s?([+\\-−–]?)\\s?(${NUM}))`, 'gi');
+const AMOUNT_RE = new RegExp(`([+\\-−–]?)\\s?(?:(${NUM})\\s?(${CUR})|(${CUR})\\s?([+\\-−–]?)\\s?(${NUM}))`, 'gi');
 const SKIP_RE = /(код|code|otp|пароль|password|парол|verification|підтвердж|вхід|login|кредитн(ий|а) ліміт|limit|кешбек|cashback|ставка|депозит(у|і)? нараховано)/i;
 const BALANCE_RE = /(баланс|залишок|доступно|balance|available|bal\.?)\s*:?\s*$/i;
 const INCOME_RE = /(зарахуван|зараховано|поповнен|надходжен|отримано|отримали|переказ від|від:|повернен|refund|received|credited|incoming|top.?up|deposit)/i;
 const NOISE_RE = /^(оплата|покупка|списання|платіж|переказ|payment|purchase|card|картка|карта|debit|spent|витрата|ви сплатили|оплачено|успішна оплата|transaction)(?=[\s:]|$)[:\s]*/i;
 
-export type Parsed = { amount: number; kind: 'exp' | 'inc'; merchant: string } | null;
+/** cur: ISO code when the text names a currency ("$10.80" → USD), else undefined = app currency */
+export type Parsed = { amount: number; kind: 'exp' | 'inc'; merchant: string; cur?: string; origAmount?: number; origCur?: string } | null;
 
 const DECLINED_RE = /(відхилен|відмовлен|declined|rejected|не вдалося|не пройшла|недостатньо|insufficient|failed|скасован|cancell?ed)/i;
 export const isDeclined = (s: string) => DECLINED_RE.test(s);
@@ -34,20 +36,29 @@ export function parsePaymentText(text: string): Parsed {
 }
 
 export function parseBankNotification(title: string, text: string): Parsed {
-  const full = `${title}\n${text}`;
+  let full = `${title}\n${text}`;
   if (isDeclined(full)) return null;
   if (SKIP_RE.test(full) && !/(оплата|покупка|payment|purchase)/i.test(full)) return null;
-  let found: { amount: number; sign: string; index: number; len: number } | null = null;
+  type Hit = { amount: number; sign: string; index: number; len: number; cur?: string };
+  let found: Hit | null = null, uah: Hit | null = null;
   AMOUNT_RE.lastIndex = 0;
   for (let m; (m = AMOUNT_RE.exec(full));) {
     const before = full.slice(Math.max(0, m.index - 14), m.index);
     if (BALANCE_RE.test(before)) continue;
-    const amount = parseAmount(m[2] ?? m[4] ?? '');
+    const amount = parseAmount(m[2] ?? m[6] ?? '');
     if (!amount) continue;
-    found = { amount, sign: m[1] || m[3] || '', index: m.index, len: m[0].length };
-    break;
+    const hit = { amount, sign: m[1] || m[5] || '', index: m.index, len: m[0].length, cur: curCode(m[3] || m[4]) ?? undefined };
+    if (!found) { found = hit; if (!hit.cur || hit.cur === 'UAH') break; continue; }
+    // "10.80 USD (431.20 грн)": the bank already gives the hryvnia amount, use it
+    if (hit.cur === 'UAH') { uah = hit; break; }
   }
   if (!found) return null;
+  let orig: { origAmount: number; origCur: string } | undefined;
+  if (uah && found.cur && found.cur !== 'UAH') {
+    orig = { origAmount: found.amount, origCur: found.cur };
+    full = (full.slice(0, uah.index) + ' ' + full.slice(uah.index + uah.len)).replace(/\(\s*\)/g, ' ');
+    found = { ...uah, sign: found.sign || uah.sign, index: found.index, len: found.len };
+  }
   const kind: 'exp' | 'inc' = found.sign === '+' || (!/[−–-]/.test(found.sign) && INCOME_RE.test(full)) ? 'inc' : 'exp';
 
   const cleaned = (full.slice(0, found.index) + '\n' + full.slice(found.index + found.len))
@@ -63,5 +74,5 @@ export function parseBankNotification(title: string, text: string): Parsed {
   const generic = /^(monobank|mono|privat ?24|приват ?24|privatbank|приватбанк|пумб|pumb|sense|a-?bank|а-?банк|google wallet|wallet|revolut|bank|банк)$/i;
   const pick = [named, ...cleaned].find(l => l && l.length >= 2 && !generic.test(l)) ?? '';
   const merchant = pick.replace(/[\s:,.]+$/, '').slice(0, 60);
-  return { amount: found.amount, kind, merchant };
+  return { amount: found.amount, kind, merchant, cur: found.cur, ...orig };
 }

@@ -4,6 +4,7 @@ import { File as FSFile } from 'expo-file-system';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { BankNotifs } from '../autoCapture';
+import { convert, curSymbol, homeCode } from '../fx';
 import { T } from '../i18n';
 import { dayKey, fmtMoney, fromKey, parseNum, uid } from '../model';
 import {
@@ -60,14 +61,20 @@ export function TxnEditor({ target, onClose }: { target: TxnTarget; onClose: () 
   const [ts, setTs] = useState(Date.now());
   const [remember, setRemember] = useState(true);
   const [err, setErr] = useState('');
+  const home = homeCode(settings.currency);
+  const [cur, setCur] = useState(home);
+  const [conv, setConv] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
     if (!target) return;
     const x = target.txn;
     if (x) {
-      setKind(x.kind); setAmount(String(x.amount).replace('.', ',')); setCatId(x.catId); setMerchant(x.merchant); setNote(x.note); setTs(x.ts);
+      const foreign = !!x.origCur && !!x.origAmount;
+      setKind(x.kind); setAmount(String(foreign ? x.origAmount : x.amount).replace('.', ',')); setCatId(x.catId); setMerchant(x.merchant); setNote(x.note); setTs(x.ts);
+      setCur(foreign ? x.origCur! : home);
       setPicked(!x.review);
     } else {
+      setCur(home);
       const k = target.kind ?? 'exp';
       setKind(k); setAmount(''); setCatId(target.catId ?? (k === 'exp' ? OTHER_EXP : OTHER_INC)); setMerchant(''); setNote('');
       const now = new Date(); const d = new Date(target.day ?? Date.now()); d.setHours(now.getHours(), now.getMinutes(), 0, 0); setTs(d.getTime());
@@ -83,6 +90,16 @@ export function TxnEditor({ target, onClose }: { target: TxnTarget; onClose: () 
     if (g) setCatId(g);
   }, [merchant, picked, kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // foreign currency: preview the amount in the app currency at the NBU rate of the operation's day
+  useEffect(() => {
+    const a = parseNum(amount);
+    if (cur === home || !(a > 0)) { setConv(undefined); return; }
+    let live = true;
+    setConv(undefined);
+    const id = setTimeout(() => { convert(a, cur, home, ts).then(v => { if (live) setConv(v); }); }, 300);
+    return () => { live = false; clearTimeout(id); };
+  }, [amount, cur, home, ts]);
+
   const x = target?.txn;
   const ruleExists = rules.some(r => r.match === normMerchant(merchant) && r.catId === catId);
   const showRemember = kind === 'exp' && !!merchant.trim() && !ruleExists && (picked || !!x?.review);
@@ -95,9 +112,12 @@ export function TxnEditor({ target, onClose }: { target: TxnTarget; onClose: () 
   function save() {
     const a = parseNum(amount);
     if (!(a > 0)) { setErr(t.amount); return; }
+    const foreign = cur !== home;
+    if (foreign && conv == null) { setErr(conv === null ? t.fxOffline : t.fxWait); return; }
     upsertTxn({
-      id: x?.id ?? uid(), ts, amount: Math.round(a * 100) / 100, kind, catId, merchant: merchant.trim(), note: note.trim(),
+      id: x?.id ?? uid(), ts, amount: foreign ? conv! : Math.round(a * 100) / 100, kind, catId, merchant: merchant.trim(), note: note.trim(),
       source: x?.source ?? 'manual', card: x?.card, subId: x?.subId, review: false,
+      ...(foreign ? { origAmount: Math.round(a * 100) / 100, origCur: cur } : {}),
     });
     if (showRemember && remember) learnRule(merchant, catId);
     onClose();
@@ -109,8 +129,18 @@ export function TxnEditor({ target, onClose }: { target: TxnTarget; onClose: () 
       <Segmented value={kind} onChange={switchKind} options={[{ value: 'exp', label: t.expense }, { value: 'inc', label: t.income }]} />
       <View style={st.amountWrap}>
         <Text style={[st.amountSign, { color: kind === 'exp' ? C.danger : C.money }]}>{kind === 'exp' ? '−' : '+'}</Text>
-        <Field label="" value={amount} onChangeText={setAmount} numeric placeholder="0" suffix={settings.currency} />
+        <Field label="" value={amount} onChangeText={setAmount} numeric placeholder="0" suffix={curSymbol(cur)} />
       </View>
+      <View style={st.chips}>
+        {[home, ...['UAH', 'USD', 'EUR', 'PLN', 'GBP'].filter(c => c !== home)].map(c => (
+          <Pressable key={c} onPress={() => { tap(); setCur(c); setErr(''); }} style={[st.chip, cur === c && { borderColor: C.accent, backgroundColor: C.accent + '22' }]}>
+            <Text style={st.chipText}>{curSymbol(c)} {c}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {cur !== home && (
+        <Text style={st.srcT}>{conv ? `≈ ${fmtMoney(conv, settings.currency)} · ${t.fxRate}` : conv === null ? t.fxOffline : t.fxWait}</Text>
+      )}
       {x?.source && x.source !== 'manual' && (
         <View style={st.srcBadge}>
           <Ionicons name={x.source === 'applepay' ? 'logo-apple' : x.source === 'sub' ? 'repeat' : 'notifications'} size={14} color={C.muted} />
