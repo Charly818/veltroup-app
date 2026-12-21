@@ -14,6 +14,8 @@ export const AD_UNIT_BANNER_ANDROID = __DEV__ ? TestIds.ADAPTIVE_BANNER : 'ca-ap
 export const SUB_MONTHLY = 'com.ch4r1y.velotrek.noads.monthly';
 export const SUB_YEARLY = 'com.ch4r1y.velotrek.noads.yearly';
 export const SUBS = [SUB_MONTHLY, SUB_YEARLY];
+/** Google Play only: one-time «Без реклами назавжди» (non-consumable, also granted by promo codes). */
+export const LIFETIME = 'com.ch4r1y.velotrek.noads.lifetime';
 
 type AdsState = { ready: boolean; personalized: boolean };
 let state: AdsState = { ready: false, personalized: false };

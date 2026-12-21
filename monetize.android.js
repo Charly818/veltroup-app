@@ -1,7 +1,7 @@
 // Android only: AdMob banner under the web UI + "no ads" subscription via Google Play Billing.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ErrorCode, fetchProducts, finishTransaction, getActiveSubscriptions, initConnection,
+  ErrorCode, fetchProducts, finishTransaction, getActiveSubscriptions, getAvailablePurchases, initConnection,
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, restorePurchases,
 } from 'expo-iap';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
@@ -14,6 +14,9 @@ const AD_UNIT = __DEV__ ? 'ca-app-pub-3940256099942544/9214589741' : 'ca-app-pub
 const SUB_MONTHLY = 'com.veltroup.tracker.noads.monthly';
 const SUB_YEARLY = 'com.veltroup.tracker.noads.yearly';
 const SUBS = [SUB_MONTHLY, SUB_YEARLY];
+// One-time "No ads forever" (non-consumable). Also what Play promo codes grant.
+const LIFETIME = 'com.veltroup.tracker.noads.lifetime';
+const ALL = [...SUBS, LIFETIME];
 const PRIVACY = 'https://charly818.github.io/veltroup/privacy.html';
 const KEY = 'veltroup.adFree';
 
@@ -21,13 +24,13 @@ const loc = (() => { try { return Intl.DateTimeFormat().resolvedOptions().locale
 const UK = /^(uk|ru|be)/i.test(loc);
 const T = UK ? {
   remove: 'Прибрати рекламу', title: 'VeltroUp без реклами', sub: 'Підписка лише прибирає рекламу. Усі функції й так безкоштовні.',
-  monthly: 'Щомісяця', yearly: 'Щороку', pm: '/ міс', py: '/ рік', better: 'Вигідніше', buy: 'Підписатися', restore: 'Відновити покупки',
+  monthly: 'Щомісяця', yearly: 'Щороку', lifetime: 'Назавжди', once: 'один раз', forever: 'Без підписки', pm: '/ міс', py: '/ рік', better: 'Вигідніше', buy: 'Підписатися', buyOnce: 'Купити', restore: 'Відновити покупки',
   na: 'Ціни недоступні, спробуй пізніше', store: 'Магазин недоступний.', fail: 'Не вдалося оформити підписку', later: 'Спробуй ще раз пізніше.',
   thanks: 'Дякуємо!', off: 'Рекламу вимкнено.', legal: 'Підписка продовжується автоматично, поки ти її не скасуєш у Google Play → Платежі й підписки.',
   privacy: 'Політика конфіденційності', close: 'Закрити',
 } : {
   remove: 'Remove ads', title: 'VeltroUp without ads', sub: 'The subscription only removes ads. All features are free anyway.',
-  monthly: 'Monthly', yearly: 'Yearly', pm: '/ mo', py: '/ yr', better: 'Best value', buy: 'Subscribe', restore: 'Restore purchases',
+  monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Forever', once: 'once', forever: 'No subscription', pm: '/ mo', py: '/ yr', better: 'Best value', buy: 'Subscribe', buyOnce: 'Buy', restore: 'Restore purchases',
   na: 'Prices unavailable, try again later', store: 'Store unavailable.', fail: 'Could not subscribe', later: 'Please try again later.',
   thanks: 'Thank you!', off: 'Ads are turned off.', legal: 'The subscription renews automatically until you cancel it in Google Play → Payments & subscriptions.',
   privacy: 'Privacy policy', close: 'Close',
@@ -56,8 +59,13 @@ let connected = null;
 const connect = () => (connected ??= initConnection().catch(() => { connected = null; return false; }));
 async function refresh() {
   try {
-    const subs = await getActiveSubscriptions(SUBS);
-    setAdFree(subs.some((s) => s.isActive && SUBS.includes(s.productId)));
+    const [subs, owned] = await Promise.all([
+      getActiveSubscriptions(SUBS).catch(() => []),
+      getAvailablePurchases().catch(() => []),
+    ]);
+    const life = (owned ?? []).find((p) => p.productId === LIFETIME && p.purchaseState !== 'pending');
+    if (life && life.isAcknowledgedAndroid === false) finishTransaction({ purchase: life, isConsumable: false }).catch(() => {});
+    setAdFree(!!life || subs.some((s) => s.isActive && SUBS.includes(s.productId)));
   } catch {}
 }
 let adsStarted = false;
@@ -73,7 +81,7 @@ export async function initMonetization() {
   started = true;
   if ((await AsyncStorage.getItem(KEY).catch(() => null)) === '1') set({ adFree: true });
   purchaseUpdatedListener(async (p) => {
-    if (!SUBS.includes(p.productId) || p.purchaseState === 'pending') return;
+    if (!ALL.includes(p.productId) || p.purchaseState === 'pending') return;
     try { await finishTransaction({ purchase: p, isConsumable: false }); } catch {}
     const was = state.adFree;
     setAdFree(true);
@@ -90,6 +98,10 @@ async function loadProducts() {
     if (!(await connect())) return {};
     const list = await fetchProducts({ skus: SUBS, type: 'subs' });
     const out = {};
+    try {
+      const life = await fetchProducts({ skus: [LIFETIME], type: 'in-app' });
+      for (const p of life ?? []) out[p.id] = p.displayPrice;
+    } catch {}
     for (const p of list ?? []) {
       const o = (p.subscriptionOffers ?? [])[0];
       if (o?.offerTokenAndroid) offers[p.id] = o.offerTokenAndroid;
@@ -101,6 +113,7 @@ async function loadProducts() {
 async function buy(sku) {
   try {
     if (!(await connect())) return showError(T.store);
+    if (sku === LIFETIME) return void await requestPurchase({ type: 'in-app', request: { google: { skus: [sku] } } });
     const offerToken = offers[sku];
     await requestPurchase({ type: 'subs', request: { google: { skus: [sku], ...(offerToken ? { subscriptionOffers: [{ sku, offerToken }] } : {}) } } });
   } catch (e) { if (!isCancel(e)) showError(e?.message); }
@@ -163,11 +176,12 @@ function Paywall({ visible, onClose }) {
           <View style={{ gap: 10, marginTop: 22 }}>
             {opt(SUB_MONTHLY, T.monthly, T.pm)}
             {opt(SUB_YEARLY, T.yearly, T.py, T.better)}
+            {prices[LIFETIME] ? opt(LIFETIME, T.lifetime, T.once, T.forever) : null}
             {missing ? <Text style={s.err}>{T.na}</Text> : null}
           </View>
         )}
         <Pressable disabled={!canBuy} onPress={async () => { setBusy(true); await buy(sel); setBusy(false); }} style={[s.buy, { opacity: canBuy ? 1 : 0.4 }]}>
-          {busy ? <ActivityIndicator color="#000" /> : <Text style={s.buyText}>{T.buy}</Text>}
+          {busy ? <ActivityIndicator color="#000" /> : <Text style={s.buyText}>{sel === LIFETIME ? T.buyOnce : T.buy}</Text>}
         </Pressable>
         <Pressable disabled={busy} onPress={async () => { setBusy(true); await restore(); setBusy(false); }} style={{ alignSelf: 'center', marginTop: 14, padding: 6 }}>
           <Text style={{ color: '#8E8E93', fontWeight: '700' }}>{T.restore}</Text>

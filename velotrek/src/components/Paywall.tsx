@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SUB_MONTHLY, SUB_YEARLY } from '../ads';
+import { LIFETIME, SUB_MONTHLY, SUB_YEARLY } from '../ads';
 import { buy, loadProducts, Prices, restore, useAdFree } from '../premium';
 import { C, num, R } from '../theme';
 
@@ -62,13 +62,17 @@ export function Paywall({ visible, onClose }: { visible: boolean; onClose: () =>
               onPress={() => setSel(SUB_MONTHLY)} />
             <Option label="Щороку" price={prices[SUB_YEARLY]} period="/ рік" tag="Вигідніше" on={sel === SUB_YEARLY}
               onPress={() => setSel(SUB_YEARLY)} />
+            {prices[LIFETIME] ? (
+              <Option label="Назавжди" price={prices[LIFETIME]} period="один раз" tag="Без підписки" on={sel === LIFETIME}
+                onPress={() => setSel(LIFETIME)} />
+            ) : null}
             {missing && <Text style={styles.err}>Ціни недоступні, спробуй пізніше</Text>}
           </View>
         )}
 
         <Pressable disabled={!canBuy} onPress={onBuy} style={{ marginTop: 22, opacity: canBuy ? 1 : 0.4 }}>
           <LinearGradient colors={[C.accent, '#8BE82A']} style={styles.buy}>
-            {busy ? <ActivityIndicator color="#0A0B0D" /> : <Text style={styles.buyText}>Підписатися</Text>}
+            {busy ? <ActivityIndicator color="#0A0B0D" /> : <Text style={styles.buyText}>{sel === LIFETIME ? 'Купити' : 'Підписатися'}</Text>}
           </LinearGradient>
         </Pressable>
 
