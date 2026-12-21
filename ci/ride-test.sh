@@ -28,7 +28,7 @@ for i in 1 2 3 4 5 6; do adb emu geo fix 30.52$((36+i*3)) 50.45$((3+i)); sleep 1
 adb exec-out screencap -p > "logs/$tag-ride-expanded.png"
 adb shell input swipe $((W/2)) $((H*55/100)) $((W/2)) $((H*85/100)) 300; sleep 2
 adb exec-out screencap -p > "logs/$tag-ride-collapsed.png"
-adb shell input swipe $((W/2)) $((H*92/100)) $((W/2)) $((H*60/100)) 300; sleep 2
+adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*45/100)) 300; sleep 2
 adb exec-out screencap -p > "logs/$tag-ride-reexpanded.png"
 adb logcat -d | grep -nE "FATAL|AndroidRuntime" | head -20
 adb shell pidof "$pkg" > "logs/$tag-ride-pid.txt" || echo DEAD > "logs/$tag-ride-pid.txt"
