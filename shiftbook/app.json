@@ -30,7 +30,7 @@
       "package": "com.ch4r1y.shiftbook",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon.png",
-        "backgroundColor": "#0B0C10"
+        "backgroundColor": "#14161D"
       }
     },
     "web": {
@@ -73,6 +73,15 @@
             }
           ],
           "enableAndroid": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0C10"
         }
       ]
     ],
