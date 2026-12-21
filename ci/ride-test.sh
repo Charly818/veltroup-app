@@ -21,14 +21,14 @@ adb emu geo fix 30.5234 50.4501
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 20
 adb emu geo fix 30.5236 50.4503
 adb exec-out screencap -p > "logs/$tag-idle.png"
-tapText 'СТАРТ'; sleep 3
-tapText 'Дозволити'; tapText 'Allow'; tapText 'While using'; sleep 6
+read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+adb shell input tap $((W*74/100)) $((H*77/100)); echo tap-start; sleep 9
+adb exec-out screencap -p > "logs/$tag-after-start.png"
 for i in 1 2 3 4 5 6; do adb emu geo fix 30.52$((36+i*3)) 50.45$((3+i)); sleep 1; done
 adb exec-out screencap -p > "logs/$tag-ride-expanded.png"
-read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 adb shell input swipe $((W/2)) $((H*55/100)) $((W/2)) $((H*85/100)) 300; sleep 2
 adb exec-out screencap -p > "logs/$tag-ride-collapsed.png"
-tapText 'Розгорнути панель'; sleep 2
+adb shell input swipe $((W/2)) $((H*92/100)) $((W/2)) $((H*60/100)) 300; sleep 2
 adb exec-out screencap -p > "logs/$tag-ride-reexpanded.png"
 adb logcat -d | grep -nE "FATAL|AndroidRuntime" | head -20
 adb shell pidof "$pkg" > "logs/$tag-ride-pid.txt" || echo DEAD > "logs/$tag-ride-pid.txt"
