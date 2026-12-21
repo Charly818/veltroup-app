@@ -29,4 +29,14 @@ g = g.slice(0, m.index) + `signingConfig${m[1]}signingConfigs.release` + g.slice
 
 if (versionCode) g = g.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
 fs.writeFileSync(file, g);
+
+// R8 strips Room's generated WorkDatabase_Impl (WorkManager), so the app crashed at
+// startup with "Failed to create an instance of androidx.work.impl.WorkDatabase".
+// Ship release builds without R8 minify.
+const props = path.join(dir, 'gradle.properties');
+let p = fs.readFileSync(props, 'utf8');
+p = /android\.enableMinifyInReleaseBuilds=/.test(p)
+  ? p.replace(/android\.enableMinifyInReleaseBuilds=\w+/, 'android.enableMinifyInReleaseBuilds=false')
+  : p + '\nandroid.enableMinifyInReleaseBuilds=false\n';
+fs.writeFileSync(props, p);
 console.log('release signing + versionCode', versionCode, 'set in', file);

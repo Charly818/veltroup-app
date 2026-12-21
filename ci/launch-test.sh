@@ -1,6 +1,6 @@
 #!/bin/bash
 mkdir -p logs
-while read tag pkg; do
+while read -u 3 tag pkg; do
   [ -z "$tag" ] && continue
   adb install -r "apks/$tag.apk" || echo "install failed $tag"
   adb logcat -c
@@ -11,5 +11,5 @@ while read tag pkg; do
   adb logcat -d > "logs/$tag-logcat.txt"
   grep -nE "FATAL|AndroidRuntime|ReactNativeJS|Exception" "logs/$tag-logcat.txt" | head -60
   adb shell am force-stop "$pkg"
-done < ci/crash-test.txt
+done 3< ci/crash-test.txt
 true
