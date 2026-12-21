@@ -4,14 +4,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
-  ErrorCode, fetchProducts, finishTransaction, getActiveSubscriptions, initConnection,
+  ErrorCode, fetchProducts, finishTransaction, getActiveSubscriptions, getAvailablePurchases, initConnection,
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, restorePurchases,
 } from 'expo-iap';
 import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 import mobileAds, { AdsConsent } from 'react-native-google-mobile-ads';
 import { getT } from '../store';
-import { SUBS } from './config';
+import { ALL_SKUS, LIFETIME, SUBS } from './config';
 
 export const MONETIZED = true;
 const KEY = 'shiftbook.adFree';
@@ -43,7 +43,11 @@ const isCancel = (e: unknown) => (e as { code?: string })?.code === ErrorCode.Us
 async function refresh(): Promise<boolean | null> {
   try {
     const subs = await getActiveSubscriptions(SUBS);
-    const active = subs.some(s => s.isActive && SUBS.includes(s.productId));
+    // one-time purchase (also a redeemed Play promo code): owned, not pending; acknowledge it if needed
+    const owned = ((await getAvailablePurchases().catch(() => [])) ?? []) as any[];
+    const life = owned.find(x => x.productId === LIFETIME && x.purchaseState !== 'pending');
+    if (life?.isAcknowledgedAndroid === false) finishTransaction({ purchase: life, isConsumable: false }).catch(() => {});
+    const active = !!life || subs.some(s => s.isActive && SUBS.includes(s.productId));
     setAdFree(active);
     return active;
   } catch {
@@ -73,7 +77,7 @@ export async function initMonetization() {
   if (cached === '1') set({ adFree: true });
 
   purchaseUpdatedListener(async purchase => {
-    if (!SUBS.includes(purchase.productId)) return;
+    if (!ALL_SKUS.includes(purchase.productId)) return;
     if (purchase.purchaseState === 'pending') return;
     try { await finishTransaction({ purchase, isConsumable: false }); } catch {}
     const was = state.adFree;
@@ -98,6 +102,10 @@ export async function loadProducts(): Promise<Prices> {
     if (!(await connect())) return {};
     const list = await fetchProducts({ skus: SUBS, type: 'subs' });
     const out: Prices = {};
+    try {
+      const life = await fetchProducts({ skus: [LIFETIME], type: 'in-app' });
+      for (const p of (life ?? []) as any[]) if (p.displayPrice) out[p.id] = p.displayPrice;
+    } catch {}
     for (const p of (list ?? []) as any[]) {
       const offer = (p.subscriptionOffers ?? [])[0];
       if (offer?.offerTokenAndroid) offers[p.id] = offer.offerTokenAndroid;
@@ -112,6 +120,10 @@ export async function loadProducts(): Promise<Prices> {
 export async function buy(sku: string) {
   try {
     if (!(await connect())) { showError(getT().storeNA); return; }
+    if (sku === LIFETIME) {
+      await requestPurchase({ type: 'in-app', request: { google: { skus: [sku] } } } as any);
+      return;
+    }
     const offerToken = offers[sku];
     await requestPurchase({
       type: 'subs',
