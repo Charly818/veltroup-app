@@ -10,6 +10,7 @@ while read -u 3 tag pkg; do
   adb exec-out screencap -p > "logs/$tag.png"
   adb logcat -d > "logs/$tag-logcat.txt"
   grep -nE "FATAL|AndroidRuntime|ReactNativeJS|Exception" "logs/$tag-logcat.txt" | head -60
+  if [ "$pkg" = "com.ch4r1y.velotrek" ] && [ -f ci/ride-test.sh ]; then bash ci/ride-test.sh "$tag" "$pkg"; fi
   adb shell am force-stop "$pkg"
 done 3< ci/crash-test.txt
 true
