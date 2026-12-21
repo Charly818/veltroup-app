@@ -62,6 +62,8 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
         <Label>{t.timerTitle}</Label>
         <Card style={{ padding: 0 }}>
           <Row label={t.timerEnabled} sub={t.timerHint}>{sw(s.timer, v => updateSettings({ timer: v }))}</Row>
+          <Sep />
+          <Row label={t.unitsViewT} sub={t.unitsViewH}>{sw(s.unitsView !== false, v => updateSettings({ unitsView: v }))}</Row>
         </Card>
       </View>
 

@@ -11,11 +11,13 @@ export type Settings = {
   weekendEnabled: boolean; weekendMult: number;
   rounding: number; goal: number; timer: boolean;
   budget: number; moneyShifts: boolean; autoCardHidden?: boolean;
+  /** piecework shifts: show units instead of hours in the calendar and shift lists */
+  unitsView: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   currency: '₴', lang: 'auto', otEnabled: false, otAfter: 8, otMult: 1.5,
   weekendEnabled: false, weekendMult: 1.5, rounding: 0, goal: 0, timer: false,
-  budget: 0, moneyShifts: true,
+  budget: 0, moneyShifts: true, unitsView: true,
 };
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
