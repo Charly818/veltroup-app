@@ -19,14 +19,25 @@ PY
 )
   if [ -n "$b" ]; then adb shell input tap $b; echo "tapped $1 at $b"; else echo "no $1"; fi
 }
-adb shell am force-stop "$pkg"
+adb shell am force-stop "$pkg"; adb shell am force-stop com.google.android.healthconnect.controller
 for p in ACTIVE_CALORIES_BURNED BASAL_METABOLIC_RATE TOTAL_CALORIES_BURNED NUTRITION WEIGHT EXERCISE; do adb shell pm grant "$pkg" android.permission.health.READ_$p; done
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 25
+adb shell dumpsys package "$pkg" | grep "health.READ" | sort -u | head -20
 shot home; dump; cp "logs/$tag-ui.xml" "logs/$tag-home.xml"
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
-for i in 1 2 3; do
-  dump; grep -q 'class="android.widget.EditText"' "logs/$tag-ui.xml" && break
-  adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*35/100)) 400; sleep 2
+# Scroll until the weight field sits in the lower half, where the keyboard would cover it.
+for i in 1 2 3 4 5 6 7 8; do
+  dump
+  y=$(python3 - "logs/$tag-ui.xml" <<'PY'
+import re,sys
+for n in re.findall(r'<node [^>]*class="android.widget.EditText"[^>]*>',open(sys.argv[1],encoding='utf-8').read()):
+    x1,y1,x2,y2=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())
+    if y2-y1>20: print((y1+y2)//2); break
+PY
+)
+  echo "field y=$y of $H"
+  [ -n "$y" ] && [ "$y" -lt $((H*64/100)) ] && break
+  adb shell input swipe $((W/2)) $((H*60/100)) $((W/2)) $((H*42/100)) 500; sleep 2
 done
 shot scrolled
 tapNode 'class="android.widget.EditText"'; sleep 4; shot keyboard; dump; cp "logs/$tag-ui.xml" "logs/$tag-keyboard.xml"

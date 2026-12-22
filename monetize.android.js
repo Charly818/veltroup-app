@@ -25,13 +25,13 @@ const UK = /^(uk|ru|be)/i.test(loc);
 const T = UK ? {
   remove: 'Прибрати рекламу', title: 'VeltroUp без реклами', sub: 'Підписка лише прибирає рекламу. Усі функції й так безкоштовні.',
   monthly: 'Щомісяця', yearly: 'Щороку', lifetime: 'Назавжди', once: 'один раз', forever: 'Без підписки', pm: '/ міс', py: '/ рік', better: 'Вигідніше', buy: 'Підписатися', buyOnce: 'Купити', restore: 'Відновити покупки',
-  na: 'Ціни недоступні, спробуй пізніше', store: 'Магазин недоступний.', fail: 'Не вдалося оформити підписку', later: 'Спробуй ще раз пізніше.',
+  na: 'Ціни недоступні, спробуй пізніше', none: 'Активних покупок не знайдено.', store: 'Магазин недоступний.', fail: 'Не вдалося оформити підписку', later: 'Спробуй ще раз пізніше.',
   thanks: 'Дякуємо!', off: 'Рекламу вимкнено.', legal: 'Підписка продовжується автоматично, поки ти її не скасуєш у Google Play → Платежі й підписки.',
   privacy: 'Політика конфіденційності', close: 'Закрити',
 } : {
   remove: 'Remove ads', title: 'VeltroUp without ads', sub: 'The subscription only removes ads. All features are free anyway.',
   monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Forever', once: 'once', forever: 'No subscription', pm: '/ mo', py: '/ yr', better: 'Best value', buy: 'Subscribe', buyOnce: 'Buy', restore: 'Restore purchases',
-  na: 'Prices unavailable, try again later', store: 'Store unavailable.', fail: 'Could not subscribe', later: 'Please try again later.',
+  na: 'Prices unavailable, try again later', none: 'No active purchases found.', store: 'Store unavailable.', fail: 'Could not subscribe', later: 'Please try again later.',
   thanks: 'Thank you!', off: 'Ads are turned off.', legal: 'The subscription renews automatically until you cancel it in Google Play → Payments & subscriptions.',
   privacy: 'Privacy policy', close: 'Close',
 };
@@ -57,16 +57,21 @@ const isCancel = (e) => e?.code === ErrorCode.UserCancelled;
 
 let connected = null;
 const connect = () => (connected ??= initConnection().catch(() => { connected = null; return false; }));
+// Returns false when Google Play did not answer; the last known state then stays,
+// so a Play or network hiccup never brings ads back for someone who paid.
 async function refresh() {
   try {
     const [subs, owned] = await Promise.all([
-      getActiveSubscriptions(SUBS).catch(() => []),
-      getAvailablePurchases().catch(() => []),
+      getActiveSubscriptions(SUBS).catch(() => null),
+      getAvailablePurchases().catch(() => null),
     ]);
     const life = (owned ?? []).find((p) => p.productId === LIFETIME && p.purchaseState !== 'pending');
     if (life && life.isAcknowledgedAndroid === false) finishTransaction({ purchase: life, isConsumable: false }).catch(() => {});
-    setAdFree(!!life || subs.some((s) => s.isActive && SUBS.includes(s.productId)));
-  } catch {}
+    const active = !!life || (subs ?? []).some((s) => s.isActive && SUBS.includes(s.productId));
+    if (!active && (!subs || !owned)) return false;
+    setAdFree(active);
+    return true;
+  } catch { return false; }
 }
 let adsStarted = false;
 async function initAds() {
@@ -120,7 +125,8 @@ async function buy(sku) {
 }
 async function restore() {
   try { if (await connect()) await restorePurchases(); } catch {}
-  await refresh();
+  const answered = await refresh();
+  if (!state.adFree) Alert.alert(T.restore, answered ? T.none : T.store);
 }
 
 /** Banner + "Remove ads" link, placed under the WebView. Nothing when ad-free or no ad loaded. */
@@ -130,6 +136,12 @@ export function AdArea() {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  // No fill or no network at launch: try again later instead of giving up until the next launch.
+  useEffect(() => {
+    if (!failed) return undefined;
+    const t = setTimeout(() => { setLoaded(false); setFailed(false); }, 60000);
+    return () => clearTimeout(t);
+  }, [failed]);
   const show = !adFree && adsReady && !failed;
   return (
     <>

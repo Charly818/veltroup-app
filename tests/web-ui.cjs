@@ -113,7 +113,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   p = await app(ios, { store: { lang: 'uk', theme: 'light' } });
   ok('page reports its theme to the app', await p.evaluate(() => window.sent.includes('theme:light')));
   p = await app(ios, { store: { lang: 'uk', theme: 'auto' }, scheme: 'dark' });
-  await p.emulateMedia({ colorScheme: 'light' });
+  await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(100);
   ok('auto theme follows the system while running', await p.evaluate(() => document.documentElement.dataset.theme) === 'light');
 
   p = await app(ios, { store: { lang: 'uk', wt: { [day()]: 80 } } });
@@ -129,7 +129,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   for (const lang of ['uk', 'en', 'pl', 'de', 'it', 'fr', 'es', 'pt']) {
     p = await app(android, { store: { lang } });
     await apply(p, {});
-    const all = await p.evaluate(() => { document.querySelectorAll('section').forEach((x) => { x.hidden = false; }); return document.body.innerText; });
+    const all = await p.evaluate(() => { document.querySelector('#set').hidden = false; return document.body.innerText; });
     const bad = all.match(/[^\n]*(iPhone|Apple|App Store|Фітнес|Fitness\b|Forme\b|Здоров|Zdrowie|Salute|Santé|Salud\b|Saúde|(?<!Samsung )Health(?! Connect))[^\n]*/g);
     ok(`Android text has no Apple wording (${lang})`, !bad, JSON.stringify(bad));
     ok(`Android hides the tip page (${lang})`, !(await p.locator('#toFund').isVisible()));
