@@ -1,1 +1,1 @@
-velotrek-play-34 com.ch4r1y.velotrek
+velotrek-play-36 com.ch4r1y.velotrek
