@@ -51,5 +51,23 @@ adb shell input keyevent KEYCODE_BACK; sleep 2; shot keyboard-closed
 adb shell dumpsys window | grep mCurrentFocus
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-focus.txt" # launcher: back on home leaves the app
+# Without a network there is no banner, so the weight field can sit where the keyboard opens.
+adb shell am force-stop "$pkg"; adb shell svc wifi disable; adb shell svc data disable; sleep 3
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 20
+for i in $(seq 1 18); do
+  dump
+  y=$(python3 - "logs/$tag-ui.xml" <<'PY'
+import re,sys
+for n in re.findall(r'<node [^>]*class="android.widget.EditText"[^>]*>',open(sys.argv[1],encoding='utf-8').read()):
+    x1,y1,x2,y2=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())
+    if y2-y1>20: print((y1+y2)//2); break
+PY
+)
+  [ -n "$y" ] && [ "$y" -lt $((H*83/100)) ] && break
+  adb shell input swipe $((W/2)) $((H*55/100)) $((W/2)) $((H*47/100)) 500; sleep 1
+done
+echo "offline field y=$y"; shot low-field
+tapNode 'class="android.widget.EditText"'; sleep 4; shot low-keyboard
+adb shell svc wifi enable; adb shell svc data enable
 adb shell pidof "$pkg" || echo DEAD
 adb logcat -d > "logs/$tag-ui-logcat.txt"

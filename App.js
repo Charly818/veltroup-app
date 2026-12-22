@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Platform, Text, View } from 'react-native';
+import { AppState, BackHandler, Keyboard, Linking, Platform, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
@@ -60,6 +60,15 @@ export default function App() {
   const call = (fn, v) => web.current?.injectJavaScript(`window.${fn}(${JSON.stringify(v)});true;`);
   useEffect(() => startTips((r) => call('tipResult', r)), []);
   useEffect(() => { initMonetization(); }, []);
+  // Edge-to-edge Android does not resize the window for the keyboard: make room for it here,
+  // and fold the ad away so it does not sit right above the keys.
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    if (!ANDROID) return undefined;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   // Hardware back closes sheets and settings first; the page answers 'exit' on the home screen.
   useEffect(() => {
     if (!ANDROID) return undefined;
@@ -128,7 +137,7 @@ export default function App() {
         onRenderProcessGone={restart}
         onError={(e) => setErr('WebView: ' + (e.nativeEvent?.description || 'load error'))}
       />
-      <AdArea />
+      <View style={kb ? { height: kb, overflow: 'hidden', opacity: 0 } : null}><AdArea /></View>
       {__DEV__ && err ? (
         <Text selectable onPress={() => setErr('')} style={{ position: 'absolute', left: 16, right: 16, bottom: 110, color: '#FF6B8B', backgroundColor: '#1C1C1E', padding: 12, borderRadius: 12, fontSize: 12 }}>
           {err + (lastError ? '\n' + lastError : '')}
