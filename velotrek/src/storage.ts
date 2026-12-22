@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
-import { preview, Ride, RideSummary } from './geo';
+import { consistent, preview, Ride, RideSummary } from './geo';
 import type { MapThemeName } from './theme';
 
 const INDEX = 'rides:index';
@@ -23,7 +23,7 @@ const emit = () => listeners.forEach(f => f());
 
 export async function listRides(): Promise<RideSummary[]> {
   const raw = await AsyncStorage.getItem(INDEX);
-  return raw ? JSON.parse(raw) : [];
+  return raw ? (JSON.parse(raw) as RideSummary[]).map(consistent) : [];
 }
 
 // Самі треки лежать у файлах: на Android AsyncStorage вміщує лише 6 МБ загалом
@@ -52,9 +52,9 @@ export const rideSaved = (id: string) => rideFile(id).exists;
 
 export async function getRide(id: string): Promise<Ride | null> {
   const f = rideFile(id);
-  if (f.exists) return JSON.parse(await f.text());
+  if (f.exists) return consistent<Ride>(JSON.parse(await f.text()));
   const raw = await AsyncStorage.getItem(`ride:${id}`);
-  return raw ? JSON.parse(raw) : null;
+  return raw ? consistent<Ride>(JSON.parse(raw)) : null;
 }
 
 /** Переносить треки старих версій з AsyncStorage у файли (звільняє його ліміт). */

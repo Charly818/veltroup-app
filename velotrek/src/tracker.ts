@@ -9,7 +9,7 @@ import { File, Paths } from 'expo-file-system';
 import * as TaskManager from 'expo-task-manager';
 import { useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
-import { haversine, kmh, metFor, Pt, Ride, Split } from './geo';
+import { consistent, haversine, kmh, metFor, movingTime, MOVING, Pt, Ride, Split } from './geo';
 import { syncLive } from './liveRide';
 import { DEFAULT_SETTINGS, rideSaved, Settings, writeFileSafe } from './storage';
 
@@ -21,7 +21,7 @@ const ANDROID = Platform.OS === 'android';
 const MAX_ACCURACY = 25;   // м
 const MIN_STEP = 2;        // м
 const MAX_SPEED = 25;      // м/с ≈ 90 км/год — все швидше вважаємо стрибком GPS
-const MOVING = 1;          // м/с — нижче вважаємо, що стоїмо
+const BLIND_GAP = 50;      // м — стільки між сусідніми вимірами проїхали «наосліп» (тунель)
 const AUTO_STOP = 0.8;     // м/с
 const AUTO_GO = 1.6;       // м/с
 const AUTO_DELAY = 4000;   // мс
@@ -48,12 +48,16 @@ export type RideState = {
   lastFixAt: number;
   slowSince: number | null;
   needBreak: boolean;
+  lastFix: { lat: number; lon: number; t: number; spd: number } | null;
+  travel: number;     // м, шлях за швидкістю GPS від останньої точки треку
+  hasSpeed: boolean;  // телефон справді повідомляє швидкість
 };
 
 const blank = (): RideState => ({
   status: 'idle', mode: 'background', startedAt: 0, pausedMs: 0, pauseStartedAt: null,
   points: [], version: 0, distance: 0, movingMs: 0, maxSpeed: 0, curSpeed: 0,
   elevGain: 0, altRef: null, kcal: 0, splits: [], lastFixAt: 0, slowSince: null, needBreak: false,
+  lastFix: null, travel: 0, hasSpeed: false,
 });
 
 let state: RideState = blank();
@@ -97,7 +101,9 @@ function ingest(locs: Location.LocationObject[]) {
     const c = loc.coords;
     if (c.accuracy != null && c.accuracy > MAX_ACCURACY) continue;
 
-    const rawValid = c.speed != null && c.speed >= 0;
+    // Android віддає 0 і тоді, коли швидкість невідома: віримо нулю лише після першої справжньої швидкості
+    if (c.speed != null && c.speed > 0) state.hasSpeed = true;
+    const rawValid = c.speed != null && c.speed >= 0 && (c.speed > 0 || !ANDROID || state.hasSpeed);
     const fix: Pt = { lat: c.latitude, lon: c.longitude, t: loc.timestamp, alt: c.altitude ?? null, spd: 0 };
     const prev = state.needBreak ? null : state.points[state.points.length - 1];
 
@@ -108,6 +114,8 @@ function ingest(locs: Location.LocationObject[]) {
       fix.spd = rawValid ? c.speed! : 0;
       state.points.push(fix);
       state.needBreak = false;
+      state.lastFix = { lat: fix.lat, lon: fix.lon, t: fix.t, spd: fix.spd };
+      state.travel = 0;
       state.lastFixAt = Date.now();
       continue;
     }
@@ -122,17 +130,35 @@ function ingest(locs: Location.LocationObject[]) {
     state.curSpeed = state.curSpeed * 0.35 + spd * 0.65;   // легке згладжування
     state.lastFixAt = Date.now();
     autoPauseCheck();
+
+    const last = state.lastFix ?? prev;
+    const gap = haversine(last, fix);
+    // система шле вимір кожні ~3 м, тож довга тиша без зміщення означає зупинку, а не рух
+    state.travel += !rawValid || gap > BLIND_GAP ? gap : Math.max(spd, last.spd) * Math.min(5, Math.max(0, fix.t - last.t) / 1000);
+    state.lastFix = { lat: fix.lat, lon: fix.lon, t: fix.t, spd };
+
     if (d < MIN_STEP) continue;
     // стоїмо: «блукання» GPS у межах точності не додає дистанцію
-    if (spd < MOVING && d < (c.accuracy ?? 0)) continue;
+    const accuracy = c.accuracy ?? 0;
+    if (spd < MOVING && d < accuracy) continue;
 
-    state.distance += d;
-    if (spd >= MOVING) {
-      // довга перерва між точками (тунель, слабкий GPS): якщо весь час їхали, рахуємо її повністю
-      const mdt = calc >= MOVING ? dt : Math.min(dt, 5);
-      state.movingMs += mdt * 1000;
-      state.kcal += metFor(kmh(spd)) * settings.weight * (mdt / 3600);
+    // Місце змістилося значно далі, ніж ми могли проїхати з виміряною швидкістю: GPS уточнив позицію.
+    // Продовжуємо трек з нового місця, не додаючи дистанції.
+    if (d > state.travel * 2 + (spd < MOVING ? accuracy : Math.max(accuracy, 10))) {
+      fix.spd = state.curSpeed;
+      const n = state.points.length;
+      if (n === 1 || prev.brk) state.points[n - 1] = { ...fix, brk: prev.brk };
+      else state.points.push({ ...fix, brk: true });
+      state.travel = 0;
+      continue;
     }
+    state.travel = 0;
+
+    // кожен доданий метр має свій час, інакше середня швидкість завищується
+    const mdt = movingTime(d, dt, spd);
+    state.distance += d;
+    state.movingMs += mdt * 1000;
+    state.kcal += metFor(kmh(spd)) * settings.weight * (mdt / 3600);
     if (state.curSpeed > state.maxSpeed && state.curSpeed < MAX_SPEED) state.maxSpeed = state.curSpeed;
 
     if (fix.alt != null) {
@@ -353,7 +379,7 @@ export async function finish(): Promise<Ride | null> {
   state = blank();
   notify();
   if (s.points.length < 2 || s.distance < 30) { await clearActive(); return null; }
-  return {
+  return consistent({
     id: String(s.startedAt),
     startedAt: s.startedAt,
     endedAt: now,
@@ -365,5 +391,5 @@ export async function finish(): Promise<Ride | null> {
     kcal: s.kcal,
     splits: s.splits,
     points: s.points,
-  };
+  });
 }
