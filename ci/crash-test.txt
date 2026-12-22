@@ -1,2 +1,1 @@
-veltroup-play-33 com.veltroup.tracker
 veltroup-play-31 com.veltroup.tracker
