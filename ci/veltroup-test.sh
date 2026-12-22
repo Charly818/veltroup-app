@@ -54,6 +54,7 @@ adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-focus.txt" # laun
 # Without a network there is no banner, so the weight field can sit where the keyboard opens.
 adb shell am force-stop "$pkg"; adb shell svc wifi disable; adb shell svc data disable; sleep 3
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 20
+for i in 1 2 3 4; do adb shell input swipe $((W/2)) $((H*60/100)) $((W/2)) $((H*42/100)) 500; sleep 1; done
 for i in $(seq 1 18); do
   dump
   y=$(python3 - "logs/$tag-ui.xml" <<'PY'
