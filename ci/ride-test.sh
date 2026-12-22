@@ -25,7 +25,7 @@ wait $rec; adb pull /sdcard/ride.mp4 "$L-ride.mp4"
 adb shell input keyevent KEYCODE_SLEEP; ride 40; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; ride 5; shot 5-after-screen-off
 adb shell input swipe 540 1250 540 1700 300; ride 3; shot 6-collapsed
 adb shell input swipe 540 2250 540 1700 300; ride 3; shot 7-expanded
-adb shell input swipe 707 2140 707 2140 1800; sleep 5; shot 8-summary
+adb shell input swipe 707 2140 707 2140 1800; sleep 15; shot 8-summary
 adb shell input swipe 540 1900 540 700 400; sleep 2; shot 9-summary-bottom
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 10-closed
 adb shell input tap 740 2230; sleep 3; shot 11-history

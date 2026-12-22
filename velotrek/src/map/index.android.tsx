@@ -132,7 +132,8 @@ export function Polyline({ coordinates, strokeColors, strokeColor = '#fff', stro
   }, [coordinates, strokeColors, strokeColor]);
 
   return (
-    <GeoJSONSource id={id} data={data}>
+    // tolerance 0: інакше на дрібному масштабі карта викидає відрізки по кілька метрів і маршрут зникає
+    <GeoJSONSource id={id} data={data} tolerance={0}>
       <Layer
         id={id + 'l'}
         type="line"
