@@ -35,7 +35,7 @@ tapt "Log"; shot 07-log
 tapt "Money"; shot 08-money
 tapt "Auto-capture"; shot 09-auto
 adb shell input swipe 540 1900 540 700 300; sleep 1
-p=$(xy "Read all apps"); [ -n "$p" ] && adb shell input tap 960 $(echo $p | awk '{print $2}'); sleep 2; shot 10-allapps
+p=$(xy "Read all apps"); [ -n "$p" ] && adb shell input tap 905 $(echo $p | awk '{print $2+45}'); sleep 2; shot 10-allapps
 tapt "Close"
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell "cmd notification post -t Bank tagA 'Paid £12.40 at Tesco'"; sleep 2
@@ -44,7 +44,9 @@ adb shell "cmd notification post -t Bank tagC '12:30 150 uah Silpo'"; sleep 3
 adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 8; shot 11-after-notifs
 tapt "Transactions" 1; shot 12-ops
 tapt "Settings"; shot 13-settings
-adb shell input swipe 540 1900 540 300 300; sleep 2; shot 14-settings2
+adb shell input swipe 540 1500 540 300 300; sleep 2; adb shell input swipe 540 1500 540 300 300; sleep 2; shot 14-settings2
+g=$(xy "0 = off"); [ -n "$g" ] && adb shell input tap 850 $(echo $g | awk '{print $2}'); sleep 3; shot 14b-goal-keyboard
+adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am force-stop $P; sleep 1
 adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 12; shot 15-widget-link-cold
 has "Merchants"
