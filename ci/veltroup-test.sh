@@ -1,0 +1,40 @@
+#!/bin/bash
+# VeltroUp on the emulator: home, keyboard over an input, settings, light theme, hardware back.
+tag=$1; pkg=$2
+shot() { adb exec-out screencap -p > "logs/$tag-$1.png"; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "logs/$tag-ui.xml" >/dev/null 2>&1; }
+# tapNode <regex> [first|last]: tap the centre of a node whose XML matches
+tapNode() {
+  dump
+  b=$(python3 - "$1" "${2:-first}" "logs/$tag-ui.xml" <<'PY'
+import re,sys
+x=open(sys.argv[3],encoding='utf-8').read(); hit=[]
+for m in re.finditer(r'<node [^>]*>',x):
+    if re.search(sys.argv[1],m.group(0)):
+        a=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',m.group(0))
+        x1,y1,x2,y2=map(int,a.groups())
+        if x2>x1 and y2>y1: hit.append(((x1+x2)//2,(y1+y2)//2))
+if hit: print(*(hit[0] if sys.argv[2]=='first' else hit[-1]))
+PY
+)
+  if [ -n "$b" ]; then adb shell input tap $b; echo "tapped $1 at $b"; else echo "no $1"; fi
+}
+adb shell am force-stop "$pkg"
+for p in ACTIVE_CALORIES_BURNED BASAL_METABOLIC_RATE TOTAL_CALORIES_BURNED NUTRITION WEIGHT EXERCISE; do adb shell pm grant "$pkg" android.permission.health.READ_$p; done
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 25
+shot home; dump; cp "logs/$tag-ui.xml" "logs/$tag-home.xml"
+read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+for i in 1 2 3; do
+  dump; grep -q 'class="android.widget.EditText"' "logs/$tag-ui.xml" && break
+  adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*35/100)) 400; sleep 2
+done
+shot scrolled
+tapNode 'class="android.widget.EditText"'; sleep 4; shot keyboard; dump; cp "logs/$tag-ui.xml" "logs/$tag-keyboard.xml"
+adb shell input text 80.5; sleep 1; shot typed
+adb shell input keyevent KEYCODE_BACK; sleep 2; shot keyboard-closed
+adb shell dumpsys window | grep mCurrentFocus
+tapNode '(content-desc|text)="(Settings|Налаштування)"' last; sleep 3; shot settings
+adb shell input keyevent KEYCODE_BACK; sleep 3; shot after-back
+adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-focus.txt"
+adb shell pidof "$pkg" || echo DEAD
+adb logcat -d > "logs/$tag-ui-logcat.txt"
