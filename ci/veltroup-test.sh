@@ -26,8 +26,12 @@ adb shell dumpsys package "$pkg" | grep "health.READ" | sort -u | head -20
 shot home; dump; cp "logs/$tag-ui.xml" "logs/$tag-home.xml"
 adb shell settings put secure show_ime_with_hard_keyboard 1
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+# Settings opens from the bottom bar; hardware back must return to the home screen, not leave the app.
+adb shell input tap $((W*72/100)) $((H*727/1000)); sleep 3; shot settings
+adb shell input keyevent KEYCODE_BACK; sleep 3; shot after-back
+adb shell dumpsys window | grep mCurrentFocus
 # Scroll until the weight field sits in the lower half, where the keyboard would cover it.
-for i in 1 2 3 4 5 6 7 8; do
+for i in $(seq 1 16); do
   dump
   y=$(python3 - "logs/$tag-ui.xml" <<'PY'
 import re,sys
@@ -45,8 +49,7 @@ tapNode 'class="android.widget.EditText"'; sleep 4; shot keyboard; dump; cp "log
 adb shell input text 80.5; sleep 1; shot typed
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot keyboard-closed
 adb shell dumpsys window | grep mCurrentFocus
-tapNode '(content-desc|text)="(Settings|Налаштування)"' last; sleep 3; shot settings
-adb shell input keyevent KEYCODE_BACK; sleep 3; shot after-back
-adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-focus.txt"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-focus.txt" # launcher: back on home leaves the app
 adb shell pidof "$pkg" || echo DEAD
 adb logcat -d > "logs/$tag-ui-logcat.txt"
