@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { lastImportCount, onImported } from '../autoCapture';
+import { onImported, takeImportCount } from '../autoCapture';
 import { AutoSheet, CatIcon, catName, CatsSheet, ImportSheet, daysUntil, SubsSheet, TxnEditor, TxnTarget, whenLabel } from '../components/MoneySheets';
 import { Card, Segmented, tap } from '../components/ui';
 import { exportOpsCsv } from '../export';
@@ -23,9 +23,13 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
   const [filter, setFilter] = useState<Filter>({});
   const [edit, setEdit] = useState<TxnTarget>(null);
   const [sheet, setSheet] = useState<'cats' | 'subs' | 'auto' | 'import' | null>(null);
-  const [toast, setToast] = useState(lastImportCount());
-  useEffect(() => onImported(n => setToast(n)), []);
-  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(0), 4000); return () => clearTimeout(id); }, [toast]);
+  const [toast, setToast] = useState<{ n: number; stmt?: boolean } | null>(null);
+  useEffect(() => {
+    const n = takeImportCount();
+    if (n) setToast({ n });
+    return onImported(n => setToast({ n }));
+  }, []);
+  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 4000); return () => clearTimeout(id); }, [toast]);
 
   const from = startOfMonth(anchor), to = addMonths(from, 1);
   const isNow = Date.now() >= from && Date.now() < to;
@@ -97,8 +101,8 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
           <Pressable hitSlop={12} onPress={() => step(1)} style={st.iconBtn}><Ionicons name="chevron-forward" size={20} color={C.text} /></Pressable>
         </View>
 
-        {toast > 0 && (
-          <View style={st.toast}><Ionicons name="flash" size={16} color="#111" /><Text style={st.toastT}>{t.imported.replace('{n}', String(toast))}</Text></View>
+        {toast && (
+          <View style={st.toast}><Ionicons name="flash" size={16} color="#111" /><Text style={st.toastT}>{(toast.stmt ? t.stmtDone : t.imported).replace('{n}', String(toast.n))}</Text></View>
         )}
 
         <Card style={{ gap: 14 }}>
@@ -270,7 +274,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
       <CatsSheet visible={sheet === 'cats'} onClose={() => setSheet(null)} />
       <SubsSheet visible={sheet === 'subs'} onClose={() => setSheet(null)} />
       <AutoSheet visible={sheet === 'auto'} onClose={() => setSheet(null)} />
-      <ImportSheet visible={sheet === 'import'} onClose={() => setSheet(null)} onDone={n => { setToast(n); setView('ops'); }} />
+      <ImportSheet visible={sheet === 'import'} onClose={() => setSheet(null)} onDone={n => { setToast({ n, stmt: true }); setView('ops'); }} />
     </View>
   );
 }

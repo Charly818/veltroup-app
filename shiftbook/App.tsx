@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditTarget, ShiftEditor } from './src/components/ShiftEditor';
 import { ConfirmHost, tap } from './src/components/ui';
@@ -38,6 +38,13 @@ function Main() {
   const [adH, setAdH] = useState(0);
   const onAdH = useCallback((h: number) => setAdH(h), []);
   useEffect(() => { load(); initMonetization(); }, []);
+  // home screen widget opens shiftbook://money
+  useEffect(() => {
+    const open = (url?: string | null) => { if (url && /^shiftbook:\/\/\/?money/.test(url)) setTab('money'); };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', e => open(e.url));
+    return () => sub.remove();
+  }, []);
   if (!loaded) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   const barH = TAB_H + insets.bottom;

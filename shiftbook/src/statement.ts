@@ -53,12 +53,12 @@ function readGrid(b: Uint8Array): string[][] {
 }
 
 // ---- columns ----
-type Cols = { date: number; time: number; amount: number; debit: number; credit: number; desc: number; desc2: number; mcc: number; cat: number; type: number };
+type Cols = { date: number; time: number; amount: number; debit: number; credit: number; desc: number; desc2: number; mcc: number; cat: number; type: number; state: number };
 const has = (h: string, ...w: string[]) => w.some(x => h.includes(x));
 function findHeader(grid: string[][]): { row: number; cols: Cols } | null {
   for (let r = 0; r < Math.min(grid.length, 40); r++) {
     const hs = grid[r].map(h => h.toLowerCase());
-    const c: Cols = { date: -1, time: -1, amount: -1, debit: -1, credit: -1, desc: -1, desc2: -1, mcc: -1, cat: -1, type: -1 };
+    const c: Cols = { date: -1, time: -1, amount: -1, debit: -1, credit: -1, desc: -1, desc2: -1, mcc: -1, cat: -1, type: -1, state: -1 };
     hs.forEach((h, i) => {
       if (!h) return;
       if (c.date < 0 && has(h, 'дата', 'date', 'started date', 'completed date') && !has(h, 'валют')) c.date = i;
@@ -72,6 +72,7 @@ function findHeader(grid: string[][]): { row: number; cols: Cols } | null {
       else if (c.desc >= 0 && c.desc2 < 0 && has(h, 'контрагент', 'merchant', 'отримувач', 'payee', 'counterparty')) c.desc2 = i;
       else if (c.cat < 0 && has(h, 'категорі', 'category')) c.cat = i;
       else if (c.type < 0 && (h === 'type' || h === 'тип' || h === 'тип операції')) c.type = i;
+      else if (c.state < 0 && (h === 'state' || h === 'status' || h === 'статус' || h === 'стан')) c.state = i;
     });
     if (c.date >= 0 && (c.amount >= 0 || c.debit >= 0 || c.credit >= 0) && c.desc >= 0) return { row: r, cols: c };
   }
@@ -124,12 +125,13 @@ export function parseStatement(bytes: Uint8Array, existing: Txn[], rules: Rule[]
   const h = findHeader(grid);
   if (!h) return { rows: [], error: 'format' };
   const c = h.cols;
-  const seenKeys = new Set(existing.map(x => x.id));
   const rows: StmtRow[] = [];
   for (let r = h.row + 1; r < grid.length; r++) {
     const g = grid[r];
     const ts = parseDate(g[c.date] ?? '', c.time >= 0 ? g[c.time] : '');
     if (!isFinite(ts)) continue;
+    // Revolut and others list payments that never went through
+    if (c.state >= 0 && /(revert|declin|fail|cancel|відхил|скасов|відмов)/i.test(g[c.state] ?? '')) continue;
     let amt = NaN;
     if (c.amount >= 0) amt = parseSigned(g[c.amount] ?? '');
     if (!isFinite(amt) || amt === 0) {
@@ -149,17 +151,30 @@ export function parseStatement(bytes: Uint8Array, existing: Txn[], rules: Rule[]
       if (!catId && mk) catId = cats.find(x => x.key === mk)?.id ?? null;
     } else if (/(повернен|refund|cashback|кешбек)/i.test(merchant)) catId = cats.find(x => x.key === 'refund')?.id ?? null;
     const transfer = TRANSFER_RE.test(merchant);
-    // duplicate: already imported, or the same amount and kind within a day (e.g. captured by Apple Pay)
-    const dup = seenKeys.has(key) || existing.some(x => x.kind === kind && Math.abs(x.amount - amount) < 0.01 && Math.abs(x.ts - ts) < 36 * 3600000
-      && (!x.merchant || !merchant || normMerchant(x.merchant).slice(0, 4) === normMerchant(merchant).slice(0, 4) || x.source === 'applepay' || x.source === 'notif'));
     rows.push({
       key, ts, amount, kind, merchant, catId: catId ?? (kind === 'exp' ? OTHER_EXP : OTHER_INC), guessed: !!catId,
-      dup, transfer, selected: !dup && !transfer,
+      dup: false, transfer, selected: !transfer,
     });
   }
   // the same line twice inside one file is still two payments: keep keys unique
   const count = new Map<string, number>();
   for (const x of rows) { const n = count.get(x.key) ?? 0; count.set(x.key, n + 1); if (n) x.key += `_${n}`; }
+  // duplicate: already imported, or the same amount and kind within a day (e.g. captured by Apple Pay).
+  // One saved operation explains one line only: two equal bus tickets with one captured leave one new.
+  const free = new Map(existing.map(x => [x.id, x]));
+  for (const x of rows) if (free.delete(x.key)) x.dup = true;
+  for (const r of rows) {
+    if (r.dup) continue;
+    const m = normMerchant(r.merchant).slice(0, 4);
+    let best: Txn | null = null;
+    for (const x of free.values()) {
+      if (x.kind !== r.kind || Math.abs(x.amount - r.amount) >= 0.01 || Math.abs(x.ts - r.ts) >= 36 * 3600000) continue;
+      if (x.merchant && m && normMerchant(x.merchant).slice(0, 4) !== m && x.source !== 'applepay' && x.source !== 'notif') continue;
+      if (!best || Math.abs(x.ts - r.ts) < Math.abs(best.ts - r.ts)) best = x;
+    }
+    if (best) { free.delete(best.id); r.dup = true; }
+  }
+  for (const x of rows) if (x.dup) x.selected = false;
   if (!rows.length) return { rows, error: 'empty' };
   return { rows: rows.sort((a, b) => b.ts - a.ts) };
 }

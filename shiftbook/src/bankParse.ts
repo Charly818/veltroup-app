@@ -4,10 +4,16 @@ import { curCode } from './fx';
 import { parseAmount } from './money';
 
 const CUR = '(?:₴|грн\\.?|uah|us\\$|\\$|usd|дол\\.?|€|eur|євро|£|gbp|zł|pln|chf|czk|kč)';
-const NUM = '\\d[\\d\\s\\u00a0\\u202f]*(?:[.,]\\d{1,2})?';
-const AMOUNT_RE = new RegExp(`([+\\-−–]?)\\s?(?:(${NUM})\\s?(${CUR})|(${CUR})\\s?([+\\-−–]?)\\s?(${NUM}))`, 'gi');
-const SKIP_RE = /(код|code|otp|пароль|password|парол|verification|підтвердж|вхід|login|кредитн(ий|а) ліміт|limit|кешбек|cashback|ставка|депозит(у|і)? нараховано)/i;
-const BALANCE_RE = /(баланс|залишок|доступно|balance|available|bal\.?)\s*:?\s*$/i;
+// "1 234,50", "1,234.50", "1.234,50", "1234.5". Groups must be exactly three digits on one line, and the number can't
+// start inside another one, so "*1234 500 грн", "12:30 150 грн" or a card number on the line above stay out of the amount.
+const SP = '[ \\u00a0\\u202f]';
+const NUM = `(?<!\\d)(?<!\\d[:.,/])(?:\\d{1,3}(?:${SP}\\d{3})+|\\d{1,3}(?:,\\d{3})+|\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:[.,]\\d{1,2})?(?!\\d)`;
+const AMOUNT_RE = new RegExp(`([+\\-−–]?)${SP}?(?:(${NUM})${SP}?(${CUR})|(${CUR})${SP}?([+\\-−–]?)${SP}?(${NUM}))`, 'gi');
+const PLAIN_CENTS_RE = new RegExp(`(?<!\\d)(?:\\d{1,3}(?:${SP}\\d{3})+|\\d{1,3}(?:,\\d{3})+|\\d{1,3}(?:\\.\\d{3})+|\\d+)[.,]\\d{2}(?!\\d)`);
+const LET = 'a-zа-яіїєґ';
+const SKIP_RE = new RegExp(`(?<![${LET}])(код|code|otp|пароль|password|вхід|login|limit|ставка)(?![${LET}])|парол|verification|підтвердж|кредитн(ий|а) ліміт|депозит(у|і)? нараховано`, 'i');
+const CASHBACK_RE = /(кешбек|cashback)/i;
+const BALANCE_RE = /(баланс|залишок|доступно|balance|available|bal\.?|кешбек|cashback)\s*:?\s*$/i;
 const INCOME_RE = /(зарахуван|зараховано|поповнен|надходжен|отримано|отримали|переказ від|від:|повернен|refund|received|credited|incoming|top.?up|deposit)/i;
 const NOISE_RE = /^(оплата|покупка|списання|платіж|переказ|payment|purchase|card|картка|карта|debit|spent|витрата|ви сплатили|оплачено|успішна оплата|transaction)(?=[\s:]|$)[:\s]*/i;
 
@@ -21,14 +27,14 @@ export const isDeclined = (s: string) => DECLINED_RE.test(s);
 export function parsePaymentText(text: string): Parsed {
   const s = (text || '').trim();
   if (!s || isDeclined(s)) return null;
-  if (/^[+\-−–]?\s*\d[\d\s\u00a0\u202f]*([.,]\d+)?$/.test(s)) {
+  if (/^[+\-−–]?\s*\d[\d\s.,]*$/.test(s)) {
     const amount = parseAmount(s);
     return amount ? { amount, kind: 'exp', merchant: '' } : null;
   }
   const p = parseBankNotification('', s);
   if (p) return p;
   // no currency sign: take the first number with cents, or the first plain number
-  const m = s.match(/\d[\d\s\u00a0\u202f]*[.,]\d{2}(?!\d)/) ?? s.match(/\d+/);
+  const m = s.match(PLAIN_CENTS_RE) ?? s.match(/\d+/);
   const amount = m ? parseAmount(m[0]) : 0;
   if (!amount) return null;
   const rest = s.replace(m![0], ' ').replace(/[*•]+\s?\d{4}/g, ' ').replace(/\s+/g, ' ').trim();
@@ -36,7 +42,8 @@ export function parsePaymentText(text: string): Parsed {
 }
 
 export function parseBankNotification(title: string, text: string): Parsed {
-  let full = `${title}\n${text}`;
+  // card masks ("*1234") are not amounts
+  let full = `${title}\n${text}`.replace(/[*•]+\s?\d{4}(?!\d)/g, ' ');
   if (isDeclined(full)) return null;
   if (SKIP_RE.test(full) && !/(оплата|покупка|payment|purchase)/i.test(full)) return null;
   type Hit = { amount: number; sign: string; index: number; len: number; cur?: string };
@@ -53,6 +60,8 @@ export function parseBankNotification(title: string, text: string): Parsed {
     if (hit.cur === 'UAH') { uah = hit; break; }
   }
   if (!found) return null;
+  // "+50 ₴ cashback" is a bonus, not money spent or earned
+  if (CASHBACK_RE.test(full) && found.sign === '+') return null;
   let orig: { origAmount: number; origCur: string } | undefined;
   if (uah && found.cur && found.cur !== 'UAH') {
     orig = { origAmount: found.amount, origCur: found.cur };
@@ -63,8 +72,8 @@ export function parseBankNotification(title: string, text: string): Parsed {
 
   const cleaned = (full.slice(0, found.index) + '\n' + full.slice(found.index + found.len))
     .split(/\n|·|\||;/)
-    .map(l => l.replace(/(баланс|залишок|доступно|balance|available)[^\n]*/i, '')
-      .replace(/(\*|•|x)+\s?\d{4}/gi, '').replace(/[*•]{2,}/g, '')
+    .map(l => l.replace(/(баланс|залишок|доступно|balance|available|кешбек|cashback)[^\n]*/i, '')
+      .replace(/(?:[*•]+|\bx+)\s?\d{4}/gi, '').replace(/[*•]{2,}/g, '')
       .replace(/(^|\s)(with|using|через|карткою|картою|card)(?=\s|$).*$/i, '')
       .replace(/(на )?сум[уаи](?![а-яіїєґ]):?|\bamount:?/gi, ' ').replace(/^\s+/, '').replace(NOISE_RE, '').replace(/^(в|у|at|in|до|to|from|від)\s+/i, '')
       .replace(/^[\s:,.\-–—]+|[\s:,.\-–—]+$/g, ''))

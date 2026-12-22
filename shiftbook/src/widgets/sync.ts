@@ -1,6 +1,6 @@
 // Pushes the current month's money figures to the home screen widget (iOS + Android) when data changes.
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import { addMonths, calcAll, fmtMoney, startOfMonth, totals } from '../model';
 import { useStore, useT } from '../store';
 import MoneyWidget from './MoneyWidget';
@@ -8,6 +8,12 @@ import MoneyWidget from './MoneyWidget';
 export function useWidgetSync() {
   const { loaded, txns, shifts, rates, settings } = useStore();
   const t = useT();
+  // the app can stay in memory past midnight on the 1st: refresh the month when it comes back
+  const [month, setMonth] = useState(() => startOfMonth(Date.now()));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') setMonth(startOfMonth(Date.now())); });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!loaded || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
     const id = setTimeout(() => {
@@ -30,5 +36,5 @@ export function useWidgetSync() {
       } catch {}
     }, 800);
     return () => clearTimeout(id);
-  }, [loaded, txns, shifts, rates, settings, t]);
+  }, [loaded, txns, shifts, rates, settings, t, month]);
 }

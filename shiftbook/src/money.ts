@@ -14,7 +14,10 @@ export type Txn = {
 export type Category = { id: string; key?: string; name?: string; icon: string; color: string; kind: TxnKind; limit?: number };
 export type Rule = { match: string; catId: string };
 export type SubPeriod = 'week' | 'month' | 'year';
-export type Sub = { id: string; name: string; amount: number; catId: string; period: SubPeriod; next: string; active: boolean; auto: boolean };
+export type Sub = { id: string; name: string; amount: number; catId: string; period: SubPeriod; next: string; active: boolean; auto: boolean;
+  /** billing day (29-31) kept through shorter months: Jan 31 → Feb 28 → Mar 31 */
+  day?: number;
+};
 
 export const OTHER_EXP = 'c_other';
 export const OTHER_INC = 'c_other_in';
@@ -50,8 +53,8 @@ export const CAT_COLORS = ['#3DDC97', '#FF7A45', '#5AA9FF', '#41E0E0', '#FFB547'
 /** Built-in merchant keywords (lower case, Latin + Cyrillic) -> category key. More specific first. */
 const KEYWORDS: [string, string[]][] = [
   ['transport', ['metropoliten', 'метрополітен']],
-  ['cafe', ['bolt food', 'uber eats', 'glovo', 'mcdonald', 'макдональдз', 'kfc', 'starbucks', 'aroma kava', 'арома кава', 'lviv croissant', 'львівські круасани', 'puzata', 'пузата', 'domino', 'pizza', 'піца', 'піцер', 'sushi', 'суші', 'burger', 'бургер', 'coffee', 'кава', 'кав\'ярн', 'cafe', 'кафе', 'restaurant', 'ресторан', 'bar ', 'pub', 'паб', 'kebab', 'шаурм', 'shawarma', 'один в каное', 'one love', 'salateira', 'сушия', 'sushiya', 'mafia', 'мафія', 'dominos', 'subway', 'pizzeria', 'bakery', 'пекарн', 'khlib', 'хліб']],
-  ['food', ['atb', 'атб', 'silpo', 'сільпо', 'novus', 'новус', 'auchan', 'ашан', 'metro', 'метро', 'fora', 'фора', 'varus', 'варус', 'eko market', 'еко маркет', 'ekomarket', 'nash kray', 'наш край', 'lidl', 'biedronka', 'rost', 'рост', 'tavria', 'таврія', 'velmart', 'вельмарт', 'spar', 'спар', 'kopiyka', 'копійка', 'billa', 'kaufland', 'aldi', 'tesco', 'carrefour', 'walmart', 'target', 'rukavychka', 'рукавичка', 'thrash', 'траш', 'le silpo', 'blyzenko', 'близенько', 'market', 'маркет', 'grocery', 'supermarket', 'супермаркет', 'продукти', 'zakaz', 'm\'yasna']],
+  ['cafe', ['bolt food', 'uber eats', 'glovo', 'mcdonald', 'макдональдз', 'kfc', 'starbucks', 'aroma kava', 'арома кава', 'lviv croissant', 'львівські круасани', 'puzata', 'пузата', 'domino', 'pizza', 'піца', 'піцер', 'sushi', 'суші', 'burger', 'бургер', 'coffee', 'кава', 'кавярн', 'cafe', 'кафе', 'restaurant', 'ресторан', 'bar ', 'pub', 'паб', 'kebab', 'шаурм', 'shawarma', 'один в каное', 'one love', 'salateira', 'сушия', 'sushiya', 'mafia', 'мафія', 'dominos', 'subway', 'pizzeria', 'bakery', 'пекарн', 'khlib', 'хліб']],
+  ['food', ['atb', 'атб', 'silpo', 'сільпо', 'novus', 'новус', 'auchan', 'ашан', 'metro', 'метро', 'fora', 'фора', 'varus', 'варус', 'eko market', 'еко маркет', 'ekomarket', 'nash kray', 'наш край', 'lidl', 'biedronka', 'rost', 'рост', 'tavria', 'таврія', 'velmart', 'вельмарт', 'spar', 'спар', 'kopiyka', 'копійка', 'billa', 'kaufland', 'aldi', 'tesco', 'carrefour', 'walmart', 'target', 'rukavychka', 'рукавичка', 'thrash', 'траш', 'le silpo', 'blyzenko', 'близенько', 'market', 'маркет', 'grocery', 'supermarket', 'супермаркет', 'продукти', 'zakaz', 'myasna', 'мясна', 'мясн']],
   ['transport', ['uklon', 'уклон', 'bolt', 'uber', 'ontaxi', 'taxi', 'таксі', 'ukrzaliznytsia', 'укрзалізниц', 'uz.gov', 'flixbus', 'wizz', 'ryanair', 'metropoliten', 'метрополітен', 'kyiv smart card', 'transport', 'транспорт', 'parking', 'паркінг', 'парковк', 'bus', 'автобус', 'blablacar']],
   ['fuel', ['wog', 'вог', 'okko', 'окко', 'socar', 'сокар', 'upg', 'shell', 'klo', 'кло', 'bp ', 'orlen', 'avias', 'авіас', 'amic', 'амік', 'brsm', 'брсм', 'ukrnafta', 'укрнафта', 'азс', 'fuel', 'пальне', 'petrol', 'gas station']],
   ['bills', ['yasno', 'ясно', 'dtek', 'дтек', 'naftogaz', 'нафтогаз', 'gazmerezhi', 'газмереж', 'vodokanal', 'водоканал', 'oblenergo', 'обленерго', 'kyivenergo', 'київенерго', 'komunal', 'комунал', 'osbb', 'осбб', 'zhek', 'жек', 'utility', 'electric']],
@@ -70,13 +73,14 @@ const L = 'a-z0-9а-яіїєґё';
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const wholeWord = (padded: string, w: string) => new RegExp(`[^${L}]${esc(w)}[^${L}]`).test(padded);
 
-export const normMerchant = (m: string) => m.toLowerCase().replace(/[«»"']/g, '').replace(/\s+/g, ' ').trim();
+export const normMerchant = (m: string) => m.toLowerCase().replace(/[«»"'’ʼ‘`]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Category for a merchant: the user's rules win, then the built-in keywords; null when unknown. */
 export function guessCategory(merchant: string, rules: Rule[], cats: Category[]): string | null {
   const m = normMerchant(merchant);
   if (!m) return null;
   const ids = new Set(cats.map(c => c.id));
+  rules = rules.map(r => ({ ...r, match: normMerchant(r.match) }));
   const exact = rules.find(r => r.match === m && ids.has(r.catId));
   if (exact) return exact.catId;
   const part = rules.filter(r => r.match.length >= 3 && m.includes(r.match) && ids.has(r.catId)).sort((a, b) => b.match.length - a.match.length)[0];
@@ -101,14 +105,15 @@ export function parseAmount(v: unknown): number {
   let s = v.replace(/[^\d.,-]/g, '').replace(/^-/, '');
   if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (s.includes(',')) s = /,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // "1.234 €"
   const n = parseFloat(s);
   return isFinite(n) ? Math.abs(n) : 0;
 }
 
-export function nextDate(key: string, period: SubPeriod): string {
+export function nextDate(key: string, period: SubPeriod, billDay?: number): string {
   const d = fromKey(key);
   if (period === 'week') return dayKey(addDays(d.getTime(), 7));
-  const day = Number(key.slice(8));
+  const day = billDay ?? Number(key.slice(8));
   const y = d.getFullYear() + (period === 'year' ? 1 : 0);
   const m = d.getMonth() + (period === 'month' ? 1 : 0);
   const last = new Date(y, m + 1, 0).getDate();
@@ -120,14 +125,19 @@ export const monthlyCost = (s: Sub) => (s.period === 'month' ? s.amount : s.peri
 export function postDueSubs(subs: Sub[], today = dayKey(Date.now())): { txns: Txn[]; subs: Sub[] } {
   const txns: Txn[] = [];
   const out = subs.map(s => {
-    if (!s.active || !s.auto) return s;
     let next = s.next; let guard = 0;
+    const day = s.day ?? Number(s.next.slice(8));
+    if (!s.active || !s.auto) {
+      // paused or reminder-only: move past dates on without recording, so resuming doesn't add months of old payments
+      while (next < today && guard++ < 1000) next = nextDate(next, s.period, day);
+      return next === s.next ? s : { ...s, next, day };
+    }
     while (next <= today && guard++ < 60) {
       const d = fromKey(next); d.setHours(9, 0, 0, 0);
       txns.push({ id: `sub_${s.id}_${next}`, ts: d.getTime(), amount: s.amount, kind: 'exp', catId: s.catId, merchant: s.name, note: '', source: 'sub', subId: s.id });
-      next = nextDate(next, s.period);
+      next = nextDate(next, s.period, day);
     }
-    return next === s.next ? s : { ...s, next };
+    return next === s.next ? s : { ...s, next, day };
   });
   return { txns, subs: out };
 }

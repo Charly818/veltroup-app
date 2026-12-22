@@ -94,8 +94,8 @@ export function totals(shifts: Shift[], calc: Map<string, Calc>, from: number, t
 }
 
 export function fmtMoney(n: number, cur: string, round = false): string {
+  n = round ? Math.round(n) : Math.round(n * 100) / 100;
   const neg = n < 0; n = Math.abs(n);
-  if (round) n = Math.round(n);
   const whole = Math.floor(n + 1e-9);
   const cents = Math.round((n - whole) * 100);
   const w = (cents === 100 ? whole + 1 : whole).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -113,4 +113,10 @@ export const fmtClock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 3600)}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}`;
 };
-export const parseNum = (s: string) => { const n = parseFloat(s.replace(',', '.').replace(/\s/g, '')); return isFinite(n) ? n : 0; };
+export const parseNum = (s: string) => {
+  let v = s.replace(/\s/g, '');
+  // pasted "1,234.50" / "1.234,50": the last separator is the decimal one
+  if (v.includes(',') && v.includes('.')) v = v.lastIndexOf(',') > v.lastIndexOf('.') ? v.replace(/\./g, '') : v.replace(/,/g, '');
+  const n = parseFloat(v.replace(',', '.'));
+  return isFinite(n) ? n : 0;
+};

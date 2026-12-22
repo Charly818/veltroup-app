@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, confirm, Label, Row, Segmented, Sep, tap } from '../components/ui';
 import { exportCsv, exportOpsCsv } from '../export';
@@ -11,7 +11,14 @@ import { MONETIZED, Paywall, useAdFree } from '../monetize';
 
 export function NumInput({ value, onChange, suffix }: { value: number; onChange: (n: number) => void; suffix?: string }) {
   const [txt, setTxt] = useState(String(value).replace('.', ','));
+  const last = useRef({ txt, value, onChange });
+  useEffect(() => { last.current = { txt, value, onChange }; });
   useEffect(() => { setTxt(String(value).replace('.', ',')); }, [value]);
+  // leaving the screen with the keyboard open gives no blur event: keep what was typed
+  useEffect(() => () => {
+    const l = last.current; const n = parseNum(l.txt);
+    if (n !== l.value) l.onChange(n);
+  }, []);
   return (
     <View style={st.numWrap}>
       <TextInput value={txt} onChangeText={setTxt} onEndEditing={() => onChange(parseNum(txt))} onBlur={() => onChange(parseNum(txt))}

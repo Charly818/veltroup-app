@@ -13,6 +13,8 @@ export type State = {
 const KEY = 'shiftbook:v1';
 let state: State = { loaded: false, shifts: [], rates: [], active: null, settings: DEFAULT_SETTINGS, txns: [], cats: DEFAULT_CATS, rules: [], subs: [], seen: [] };
 const subs = new Set<() => void>();
+/** false when the saved journal exists but could not be read: keeps it from being overwritten */
+let canSave = true;
 
 export function setState(fn: (s: State) => Partial<State>) {
   state = { ...state, ...fn(state) };
@@ -20,7 +22,7 @@ export function setState(fn: (s: State) => Partial<State>) {
   const { loaded, ...rest } = state;
   if (!loaded) return;
   const data = { ...rest, savedAt: Date.now() };
-  AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
+  if (canSave) AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
   if (Platform.OS === 'web') cloudSave(data);
 }
 export const getState = () => state;
@@ -31,13 +33,25 @@ const fromData = (d: any): State => ({
   txns: d.txns ?? [], cats: d.cats?.length ? d.cats : DEFAULT_CATS, rules: d.rules ?? [], subs: d.subs ?? [], seen: d.seen ?? [],
 });
 let localSavedAt = 0;
+async function readRaw(): Promise<string | null> {
+  try { return await AsyncStorage.getItem(KEY); } catch {
+    await new Promise(r => setTimeout(r, 300));
+    return AsyncStorage.getItem(KEY);
+  }
+}
 export async function load() {
+  let raw: string | null = null;
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    raw = await readRaw();
     const d = raw ? JSON.parse(raw) : {};
     localSavedAt = d.savedAt ?? 0;
     state = fromData(d);
-  } catch { state = { ...state, loaded: true }; }
+  } catch {
+    // unreadable journal: never write an empty one over it
+    if (raw) await AsyncStorage.setItem(KEY + ':broken', raw).catch(() => { canSave = false; });
+    else canSave = false;
+    state = { ...state, loaded: true };
+  }
   subs.forEach(f => f());
   postSubs();
   if (Platform.OS === 'web') {
@@ -59,7 +73,11 @@ export const useT = (): T => {
 export const upsertShift = (sh: Shift) => setState(s => ({ shifts: [sh, ...s.shifts.filter(x => x.id !== sh.id)] }));
 export const deleteShift = (id: string) => setState(s => ({ shifts: s.shifts.filter(x => x.id !== id) }));
 export const upsertRate = (r: Rate) => setState(s => ({ rates: s.rates.some(x => x.id === r.id) ? s.rates.map(x => (x.id === r.id ? r : x)) : [...s.rates, r] }));
-export const deleteRate = (id: string) => setState(s => ({ rates: s.rates.filter(x => x.id !== id) }));
+export const deleteRate = (id: string) => setState(s => {
+  const rates = s.rates.filter(x => x.id !== id);
+  // a running timer moves to a rate that still exists, otherwise it would count at zero
+  return { rates, active: s.active?.rateId === id ? { ...s.active, rateId: rates[0]?.id ?? null } : s.active };
+});
 export const updateSettings = (p: Partial<Settings>) => setState(s => ({ settings: { ...s.settings, ...p } }));
 export const getT = (): T => dicts[state.settings.lang === 'auto' ? systemLang() : state.settings.lang];
 
@@ -96,10 +114,29 @@ export function postSubs() {
 }
 
 export type Incoming = { id: string; amount: number; merchant: string; card?: string; ts: number; kind?: 'exp' | 'inc'; source: 'applepay' | 'notif'; origAmount?: number; origCur?: string };
+/**
+ * Android: one payment often gives two notifications (the bank and Google Wallet), and some apps post the same one twice.
+ * Notification ids are "<app>_<time>_<hash of the text>".
+ */
+export function isRepeatNotif(x: Incoming, others: { id: string; ts: number; amount: number; kind?: 'exp' | 'inc'; origAmount?: number; origCur?: string }[]) {
+  const parts = (id: string) => id.replace(/^auto_/, '').match(/^(.+)_\d+_(-?\d+)$/);
+  const p = x.source === 'notif' ? parts(x.id) : null;
+  if (!p) return false;
+  return others.some(o => {
+    const q = parts(o.id);
+    if (!q) return false;
+    const dt = Math.abs(o.ts - x.ts);
+    if (q[1] === p[1]) return q[2] === p[2] && dt < 60e3;
+    return dt < 5 * 60e3 && (o.kind ?? 'exp') === (x.kind ?? 'exp')
+      && (Math.abs(o.amount - x.amount) < 0.01 || (!!x.origCur && o.origCur === x.origCur && o.origAmount === x.origAmount));
+  });
+}
 /** Adds automatically captured payments (Apple Pay via Shortcuts, Android bank notifications). Idempotent by id. */
 export function importIncoming(list: Incoming[]) {
   const seen = new Set(state.seen);
-  const fresh = list.filter(x => !seen.has(x.id) && x.amount > 0);
+  const recent = state.txns.filter(x => x.source === 'notif');
+  const fresh: Incoming[] = [];
+  for (const x of list) if (!seen.has(x.id) && x.amount > 0 && !isRepeatNotif(x, [...recent, ...fresh])) fresh.push(x);
   if (!fresh.length) return 0;
   setState(s => {
     const add: Txn[] = fresh.map(x => {

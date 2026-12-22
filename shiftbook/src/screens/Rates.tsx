@@ -18,6 +18,7 @@ export function Rates({ top, bottom }: { top: number; bottom: number }) {
       <Text style={st.hint}>{t.rateHint}</Text>
       {rates.map(r => {
         const hist = [...r.history].sort((a, b) => b.from.localeCompare(a.from));
+        const now = hist.find(h => h.from <= dayKey(Date.now())) ?? hist[hist.length - 1];
         return (
           <Pressable key={r.id} onPress={() => { tap(); setEdit(r); }}>
             <Card style={{ gap: 10 }}>
@@ -37,7 +38,7 @@ export function Rates({ top, bottom }: { top: number; bottom: number }) {
                 <View style={st.histBox}>
                   {hist.slice(0, 3).map((h, i) => (
                     <Text key={h.from + i} style={[st.histT, num]}>
-                      {i === 0 ? '● ' : '○ '}{fmtMoney(h.amount, cur)}{t.perHour}{h.unitPrice ? ` · ${fmtMoney(h.unitPrice, cur)}/${r.unit || t.unitPh}` : ''}{h.from > '2000-01-01' ? ` ${t.since} ${fmtDate(h.from)}` : ''}
+                      {h === now ? '● ' : '○ '}{fmtMoney(h.amount, cur)}{t.perHour}{h.unitPrice ? ` · ${fmtMoney(h.unitPrice, cur)}/${r.unit || t.unitPh}` : ''}{h.from > '2000-01-01' ? ` ${t.since} ${fmtDate(h.from)}` : ''}
                     </Text>
                   ))}
                 </View>
@@ -53,6 +54,13 @@ export function Rates({ top, bottom }: { top: number; bottom: number }) {
 }
 
 export const fmtDate = (k: string) => (k <= '2000-01-01' ? '—' : `${k.slice(8)}.${k.slice(5, 7)}.${k.slice(0, 4)}`);
+
+/** index (in date order) of the step in force today */
+const currentIdx = (sorted: Rate['history']) => {
+  const today = dayKey(Date.now());
+  let idx = 0; sorted.forEach((h, i) => { if (h.from <= today) idx = i; });
+  return idx;
+};
 
 function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose: () => void }) {
   const t = useT();
@@ -80,31 +88,39 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
     setNewAmt(''); setNewUnitP(''); setNewFrom(Date.now());
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** history with the edited top fields written into the step that is in force today (a correction, not a change over time) */
+  function corrected(h0: Rate['history']) {
+    const sorted = [...h0].sort((a, b) => a.from.localeCompare(b.from));
+    const idx = currentIdx(sorted);
+    if (sorted[idx]) sorted[idx] = { ...sorted[idx], amount: parseNum(amount), unitPrice: parseNum(uPrice) };
+    return sorted;
+  }
+  function withChange(h0: Rate['history']) {
+    const k = dayKey(newFrom);
+    const step = { from: k, amount: newAmt.trim() ? parseNum(newAmt) : parseNum(amount), unitPrice: newUnitP.trim() ? parseNum(newUnitP) : parseNum(uPrice) };
+    return [...corrected(h0).filter(x => x.from !== k), step].sort((a, b) => a.from.localeCompare(b.from));
+  }
+  /** shows the history and puts the amount in force today into the top fields */
+  function showHist(h: Rate['history']) {
+    const c = h[currentIdx(h)];
+    setHist(h); setAmount(String(c?.amount ?? 0)); setUPrice(c?.unitPrice ? String(c.unitPrice) : '');
+  }
+
   function save() {
     if (!target) return;
     const nm = name.trim() || t.defaultRateName;
     if (target === 'new') {
       upsertRate({ id: uid(), name: nm, color, unit: unit.trim() || undefined, history: [{ from: '2000-01-01', amount: parseNum(amount), unitPrice: parseNum(uPrice) }] });
     } else {
-      // editing the current amount fixes the latest step in place (correction, not a change over time)
-      const sorted = [...hist].sort((a, b) => a.from.localeCompare(b.from));
-      const today = dayKey(Date.now());
-      let idx = -1; sorted.forEach((h, i) => { if (h.from <= today) idx = i; });
-      if (idx < 0) idx = 0;
-      if (sorted[idx]) sorted[idx] = { ...sorted[idx], amount: parseNum(amount), unitPrice: parseNum(uPrice) };
-      upsertRate({ ...target, name: nm, color, unit: unit.trim() || undefined, history: sorted });
+      // a new amount typed but not yet applied counts too
+      const history = newAmt.trim() || newUnitP.trim() ? withChange(hist) : corrected(hist);
+      upsertRate({ ...target, name: nm, color, unit: unit.trim() || undefined, history });
     }
     onClose();
   }
 
   function applyChange() {
-    const k = dayKey(newFrom);
-    const step = { from: k, amount: newAmt.trim() ? parseNum(newAmt) : parseNum(amount), unitPrice: newUnitP.trim() ? parseNum(newUnitP) : parseNum(uPrice) };
-    const h = [...hist.filter(x => x.from !== k), step].sort((a, b) => a.from.localeCompare(b.from));
-    setHist(h);
-    const today = dayKey(Date.now());
-    let cur0 = h[0]; for (const x of h) if (x.from <= today) cur0 = x;
-    setAmount(String(cur0.amount)); setUPrice(cur0.unitPrice ? String(cur0.unitPrice) : ''); setNewAmt(''); setNewUnitP('');
+    showHist(withChange(hist)); setNewAmt(''); setNewUnitP('');
   }
 
   const sortedDesc = [...hist].sort((a, b) => b.from.localeCompare(a.from));
@@ -143,7 +159,7 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
                   <Text style={[st.histAmt, num]}>{fmtMoney(h.amount, cur)}{t.perHour}{h.unitPrice ? ` · ${fmtMoney(h.unitPrice, cur)}/${unit.trim() || t.unitPh}` : ''}</Text>
                   <Text style={[st.histDate, num]}>{h.from <= '2000-01-01' ? '' : `${t.since} ${fmtDate(h.from)}`}</Text>
                   {sortedDesc.length > 1 && (
-                    <Pressable hitSlop={10} onPress={() => setHist(hist.filter(x => x.from !== h.from))}>
+                    <Pressable hitSlop={10} onPress={() => showHist(corrected(hist).filter(x => x.from !== h.from))}>
                       <Ionicons name="close-circle" size={20} color={C.dim} />
                     </Pressable>
                   )}

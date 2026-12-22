@@ -24,7 +24,12 @@ export const appIntentsAvailable = () => Platform.OS === 'ios' && AppIntents.isA
 let lastImported = 0;
 const listeners = new Set<(n: number) => void>();
 export const onImported = (f: (n: number) => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
-export const lastImportCount = () => lastImported;
+/** Payments filed while the Money tab was closed; read once, so the message doesn't come back on every visit. */
+export const takeImportCount = () => { const n = lastImported; lastImported = 0; return n; };
+function announce(n: number) {
+  if (!n) return;
+  if (listeners.size) listeners.forEach(f => f(n)); else lastImported += n;
+}
 
 export function useAutoCapture() {
   AppIntents.useAppIntents(async pending => {
@@ -52,8 +57,7 @@ export function useAutoCapture() {
       done.push(inv.id);
     }
     // the journal keeps processed ids, so a replay after a crash between these two steps adds nothing
-    const n = importIncoming(list);
-    if (n) { lastImported = n; listeners.forEach(f => f(n)); }
+    announce(importIncoming(list));
     for (const id of done) await AppIntents.removePendingInvocationAsync(id).catch(() => {});
   });
 }
@@ -82,7 +86,7 @@ export async function importBankNotifications(): Promise<number> {
   }
   const added = importIncoming(list);
   BankNotifs.remove(handled);
-  if (added) { lastImported = added; listeners.forEach(f => f(added)); }
+  announce(added);
   return added;
 }
 

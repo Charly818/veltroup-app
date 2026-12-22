@@ -37,7 +37,7 @@ class BankNotificationService : NotificationListenerService() {
   }
 
   companion object {
-    private val MONEY = Regex("""\d[\d\s.,]*\s?(₴|грн|uah|\$|usd|€|eur|zł|pln)|(₴|\$|€|uah|usd|eur)\s?\d""", RegexOption.IGNORE_CASE)
+    private val MONEY = Regex("""\d[\d\s.,]*\s?(₴|грн|uah|us\$|\$|usd|дол|€|eur|євро|£|gbp|zł|pln|chf|czk|kč)|(₴|\$|€|£|zł|kč|uah|usd|eur|gbp|pln|chf|czk)\s?[-−–+]?\s?\d""", RegexOption.IGNORE_CASE)
   }
 }
 

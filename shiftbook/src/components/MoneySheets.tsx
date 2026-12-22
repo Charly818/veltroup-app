@@ -8,7 +8,7 @@ import { convert, curSymbol, homeCode } from '../fx';
 import { T } from '../i18n';
 import { dayKey, fmtMoney, fromKey, parseNum, uid } from '../model';
 import {
-  CAT_COLORS, CAT_ICONS, Category, detectSubs, guessCategory, monthlyCost, normMerchant, OTHER_EXP, OTHER_INC, Sub, SubPeriod, Txn, TxnKind,
+  CAT_COLORS, CAT_ICONS, Category, detectSubs, guessCategory, monthlyCost, nextDate, normMerchant, OTHER_EXP, OTHER_INC, Sub, SubPeriod, Txn, TxnKind,
 } from '../money';
 import { NumInput } from '../screens/Settings';
 import { parseStatement, rowsToTxns, StmtRow } from '../statement';
@@ -86,21 +86,23 @@ export function TxnEditor({ target, onClose }: { target: TxnTarget; onClose: () 
   // guess the category from the merchant until the user picks one
   useEffect(() => {
     if (picked || kind !== 'exp') return;
-    const g = guessCategory(merchant, rules, cats);
-    if (g) setCatId(g);
+    setCatId(guessCategory(merchant, rules, cats) ?? OTHER_EXP);
   }, [merchant, picked, kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const x = target?.txn;
+  const kept = (a: number) => !!x && !!x.origCur && x.origCur === cur && x.origAmount === a && x.amount !== a && dayKey(x.ts) === dayKey(ts);
   // foreign currency: preview the amount in the app currency at the NBU rate of the operation's day
   useEffect(() => {
     const a = parseNum(amount);
     if (cur === home || !(a > 0)) { setConv(undefined); return; }
+    // sum, currency and day unchanged: keep the recorded amount (it may be the bank's own rate) and don't need internet
+    if (kept(a)) { setConv(x!.amount); return; }
     let live = true;
     setConv(undefined);
     const id = setTimeout(() => { convert(a, cur, home, ts).then(v => { if (live) setConv(v); }); }, 300);
     return () => { live = false; clearTimeout(id); };
-  }, [amount, cur, home, ts]);
+  }, [amount, cur, home, ts, target]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const x = target?.txn;
   const ruleExists = rules.some(r => r.match === normMerchant(merchant) && r.catId === catId);
   const showRemember = kind === 'exp' && !!merchant.trim() && !ruleExists && (picked || !!x?.review);
 
@@ -274,7 +276,8 @@ function SubEditor({ target, onClose }: { target: SubTarget; onClose: () => void
   function save() {
     const a = parseNum(amount);
     if (!name.trim() || !(a > 0)) return;
-    upsertSub({ id: target?.sub?.id ?? uid(), name: name.trim(), amount: Math.round(a * 100) / 100, catId, period, next: dayKey(next), auto, active });
+    const same = target?.sub && target.sub.next === dayKey(next) && target.sub.period === period;
+    upsertSub({ id: target?.sub?.id ?? uid(), day: same ? target!.sub!.day : undefined, name: name.trim(), amount: Math.round(a * 100) / 100, catId, period, next: dayKey(next), auto, active });
     setTimeout(postSubs, 0);
     onClose();
   }
@@ -359,8 +362,11 @@ export function SubsSheet({ visible, onClose }: { visible: boolean; onClose: () 
                     <Text style={[st.catRowS, num]}>{fmtMoney(f.amount, cur)} / {t.pMonth.toLowerCase()}</Text>
                   </View>
                   <Btn small kind="ghost" title={t.addAsSub} onPress={() => {
-                    const d = new Date(f.last); d.setMonth(d.getMonth() + 1);
-                    setEdit({ preset: { name: f.merchant, amount: f.amount, catId: f.catId, period: 'month', next: dayKey(d) } });
+                    // next payment still ahead: past months are already in the journal
+                    const last = dayKey(f.last), today = dayKey(Date.now()), day = Number(last.slice(8));
+                    let next = nextDate(last, 'month', day);
+                    while (next < today) next = nextDate(next, 'month', day);
+                    setEdit({ preset: { name: f.merchant, amount: f.amount, catId: f.catId, period: 'month', next } });
                   }} />
                 </View>
               </View>

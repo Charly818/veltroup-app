@@ -44,7 +44,8 @@ async function refresh(): Promise<boolean | null> {
   try {
     const subs = await getActiveSubscriptions(SUBS);
     // one-time purchase (also a redeemed Play promo code): owned, not pending; acknowledge it if needed
-    const owned = ((await getAvailablePurchases().catch(() => [])) ?? []) as any[];
+    // a failed lookup must not take "forever" away: it falls to the catch below and the saved state stays
+    const owned = ((await getAvailablePurchases()) ?? []) as any[];
     const life = owned.find(x => x.productId === LIFETIME && x.purchaseState !== 'pending');
     if (life?.isAcknowledgedAndroid === false) finishTransaction({ purchase: life, isConsumable: false }).catch(() => {});
     const active = !!life || subs.some(s => s.isActive && SUBS.includes(s.productId));
