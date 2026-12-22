@@ -2,7 +2,7 @@
   "expo": {
     "name": "Velotrek",
     "slug": "velotrek",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -41,7 +41,9 @@
         {
           "isIosBackgroundLocationEnabled": true,
           "locationWhenInUsePermission": "Velotrek використовує GPS, щоб записувати маршрут, швидкість і дистанцію поїздки.",
-          "locationAlwaysAndWhenInUsePermission": "Дозвольте «Завжди», щоб поїздка записувалася, навіть коли екран заблоковано."
+          "locationAlwaysAndWhenInUsePermission": "Дозвольте «Завжди», щоб поїздка записувалася, навіть коли екран заблоковано.",
+          "isAndroidForegroundServiceEnabled": true,
+          "androidForegroundServiceIcon": "./assets/notification-icon.png"
         }
       ],
       "expo-font",

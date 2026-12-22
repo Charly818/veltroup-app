@@ -5,14 +5,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
+import { File, Paths } from 'expo-file-system';
 import * as TaskManager from 'expo-task-manager';
 import { useSyncExternalStore } from 'react';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { haversine, kmh, metFor, Pt, Ride, Split } from './geo';
 import { syncLive } from './liveRide';
-import { DEFAULT_SETTINGS, Settings } from './storage';
+import { DEFAULT_SETTINGS, rideSaved, Settings, writeFileSafe } from './storage';
 
 export const TASK = 'velotrek-location';
-const ACTIVE_KEY = 'ride:active';
+const ACTIVE_KEY = 'ride:active'; // старі версії тримали активну поїздку в AsyncStorage
+const ACTIVE_FILE = 'active-ride.json';
+const ANDROID = Platform.OS === 'android';
 
 const MAX_ACCURACY = 25;   // м
 const MIN_STEP = 2;        // м
@@ -98,6 +102,8 @@ function ingest(locs: Location.LocationObject[]) {
     const prev = state.needBreak ? null : state.points[state.points.length - 1];
 
     if (!prev) {
+      // система спершу віддає кешовану стару точку — з неї «набігла» б зайва дистанція
+      if (!state.points.length && fix.t < state.startedAt - 10000 && Date.now() - state.startedAt < 15000) continue;
       if (state.points.length) fix.brk = true;
       fix.spd = rawValid ? c.speed! : 0;
       state.points.push(fix);
@@ -122,7 +128,8 @@ function ingest(locs: Location.LocationObject[]) {
 
     state.distance += d;
     if (spd >= MOVING) {
-      const mdt = Math.min(dt, 5);
+      // довга перерва між точками (тунель, слабкий GPS): якщо весь час їхали, рахуємо її повністю
+      const mdt = calc >= MOVING ? dt : Math.min(dt, 5);
       state.movingMs += mdt * 1000;
       state.kcal += metFor(kmh(spd)) * settings.weight * (mdt / 3600);
     }
@@ -180,19 +187,41 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
 });
 
 // ---------- збереження активної поїздки (на випадок, якщо iOS вивантажить застосунок) ----------
+// Записи йдуть строго по черзі, щоб запізнілий запис не «воскресив» уже завершену поїздку.
+let writes: Promise<void> = Promise.resolve();
+const enqueue = (job: () => Promise<void>) => { writes = writes.then(job).catch(() => {}); return writes; };
+
 function persist(force = false) {
   const now = Date.now();
   if (!force && now - lastPersist < 15000) return;
   lastPersist = now;
-  AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(state)).catch(() => {});
+  const id = state.startedAt;
+  void enqueue(async () => {
+    if (state.status === 'idle' || state.startedAt !== id) return;
+    await writeFileSafe(Paths.document, ACTIVE_FILE, JSON.stringify(state));
+  });
+}
+
+/** Прибирає чернетку поїздки. Викликати лише після успішного збереження. */
+export const clearActive = () => enqueue(async () => {
+  if (state.status !== 'idle') return; // уже почалася нова
+  const f = new File(Paths.document, ACTIVE_FILE);
+  if (f.exists) f.delete();
+  await AsyncStorage.removeItem(ACTIVE_KEY);
+});
+
+async function readActive(): Promise<string | null> {
+  const f = new File(Paths.document, ACTIVE_FILE);
+  return f.exists ? f.text() : AsyncStorage.getItem(ACTIVE_KEY);
 }
 
 export const ready: Promise<void> = (async () => {
   try {
-    const raw = await AsyncStorage.getItem(ACTIVE_KEY);
+    const raw = await readActive();
     if (!raw) return;
     const saved: RideState = JSON.parse(raw);
     if (saved.status === 'idle') return;
+    if (rideSaved(String(saved.startedAt))) { void clearActive(); return; }
     state = { ...blank(), ...saved, needBreak: true };
     startTicker();
     const running = state.mode === 'background'
@@ -221,8 +250,10 @@ const TASK_OPTS: Location.LocationTaskOptions = {
 };
 
 async function startUpdates(): Promise<Mode> {
-  const bg = await Location.getBackgroundPermissionsAsync();
-  if (bg.granted) {
+  // Android пише через foreground service, фоновий дозвіл йому не потрібен
+  // (а сам запит getBackgroundPermissionsAsync кидає помилку, бо дозволу немає в маніфесті).
+  const bg = ANDROID || (await Location.getBackgroundPermissionsAsync().catch(() => null))?.granted;
+  if (bg) {
     try {
       await Location.startLocationUpdatesAsync(TASK, TASK_OPTS);
       return 'background';
@@ -253,18 +284,40 @@ function startTicker() {
   }, 1000);
 }
 
+const SETTINGS_NAME = ANDROID ? 'Налаштуваннях' : 'Параметрах';
+
 /** Повертає null при успіху або текст помилки. */
 export async function requestPermissions(): Promise<string | null> {
   const fg = await Location.requestForegroundPermissionsAsync();
-  if (!fg.granted) return 'Дозвольте доступ до геолокації в Параметрах, щоб записувати поїздки.';
-  await Location.requestBackgroundPermissionsAsync().catch(() => null);
+  if (!fg.granted) return `Дозвольте доступ до геолокації в ${SETTINGS_NAME}, щоб записувати поїздки.`;
+  // з приблизним місцем (±кілометри) жодна точка не пройде фільтр точності
+  if (fg.android?.accuracy === 'coarse' || fg.ios?.accuracy === 'reduced') {
+    return `Увімкніть точне місцезнаходження для Velotrek в ${SETTINGS_NAME}: з приблизним маршрут не записати.`;
+  }
+  if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
+    if (ANDROID) await Location.enableNetworkProviderAsync().catch(() => {});
+    if (!(await Location.hasServicesEnabledAsync().catch(() => true))) return 'Увімкніть геолокацію на телефоні й спробуйте ще раз.';
+  }
+  if (!ANDROID) await Location.requestBackgroundPermissionsAsync().catch(() => null);
+  else if (Number(Platform.Version) >= 33) {
+    // сповіщення «Velotrek записує поїздку»; без нього запис теж працює
+    await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS').catch(() => null);
+  }
   return null;
 }
 
 export async function start() {
   await ready;
   state = { ...blank(), status: 'running', startedAt: Date.now(), lastFixAt: Date.now() };
-  state.mode = await startUpdates();
+  try {
+    const mode = await startUpdates();
+    state.mode = mode;
+  } catch (e) {
+    await stopUpdates();
+    state = blank();
+    notify();
+    throw e;
+  }
   startTicker();
   notify();
   persist(true);
@@ -291,16 +344,15 @@ export function resume() {
   persist(true);
 }
 
-/** Завершує запис і повертає поїздку (або null, якщо вона закоротка). */
+/** Завершує запис і повертає поїздку (або null, якщо вона закоротка). Після збереження викличте clearActive(). */
 export async function finish(): Promise<Ride | null> {
   const now = Date.now();
-  const s = state;
   await stopUpdates();
+  const s = state;
   if (ticker) { clearInterval(ticker); ticker = null; }
   state = blank();
   notify();
-  await AsyncStorage.removeItem(ACTIVE_KEY).catch(() => {});
-  if (s.points.length < 2 || s.distance < 30) return null;
+  if (s.points.length < 2 || s.distance < 30) { await clearActive(); return null; }
   return {
     id: String(s.startedAt),
     startedAt: s.startedAt,

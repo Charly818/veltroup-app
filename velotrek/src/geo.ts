@@ -59,10 +59,11 @@ export function metFor(kmhSpeed: number) {
 export function preview(points: Pt[], max = 80): [number, number][] {
   if (!points.length) return [];
   const step = Math.max(1, Math.floor(points.length / max));
+  const at = (p: Pt): [number, number] => [Number(p.lat.toFixed(5)), Number(p.lon.toFixed(5))];
   const out: [number, number][] = [];
-  for (let i = 0; i < points.length; i += step) out.push([points[i].lat, points[i].lon]);
+  for (let i = 0; i < points.length; i += step) out.push(at(points[i]));
   const l = points[points.length - 1];
-  out.push([l.lat, l.lon]);
+  out.push(at(l));
   return out;
 }
 
