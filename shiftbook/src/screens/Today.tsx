@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EditTarget } from '../components/ShiftEditor';
 import { ShiftRow } from '../components/ShiftRow';
-import { Btn, Card, Field, Label, Segmented, tap } from '../components/ui';
+import { Btn, Card, Field, FormScroll, Label, Segmented, tap } from '../components/ui';
 import {
   addDays, addMonths, calcAll, currentAmount, currentUnitPrice, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, totals, uid,
 } from '../model';
@@ -192,7 +192,7 @@ function Welcome({ top, bottom }: { top: number; bottom: number }) {
     upsertRate({ id: uid(), name: t.defaultRateName, color: RATE_COLORS[0], history: [{ from: '2000-01-01', amount: parseNum(amount) }] });
   }
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: top + 60, paddingBottom: bottom + 24, paddingHorizontal: 20, gap: 20 }} keyboardShouldPersistTaps="handled">
+    <FormScroll iosInsets contentContainerStyle={{ paddingTop: top + 60, paddingBottom: bottom + 24, paddingHorizontal: 20, gap: 20 }}>
       <View style={st.logo}><Ionicons name="time" size={44} color="#111" /></View>
       <Text style={[st.h1, { textAlign: 'center' }]}>{t.welcomeTitle}</Text>
       <Text style={st.welcomeText}>{t.welcomeText}</Text>
@@ -202,7 +202,7 @@ function Welcome({ top, bottom }: { top: number; bottom: number }) {
         <Segmented value={cur} onChange={setCur} options={CURRENCIES.map(c => ({ value: c, label: c }))} />
       </View>
       <Btn title={t.getStarted} onPress={go} icon="arrow-forward" />
-    </ScrollView>
+    </FormScroll>
   );
 }
 export { CURRENCIES };

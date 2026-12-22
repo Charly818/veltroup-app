@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Card, confirm, Label, Row, Segmented, Sep, tap } from '../components/ui';
+import { Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Card, confirm, FormScroll, Label, Row, Segmented, Sep, tap } from '../components/ui';
 import { exportCsv, exportOpsCsv } from '../export';
 import { parseNum } from '../model';
 import { setState, updateSettings, useStore, useT } from '../store';
@@ -52,7 +52,7 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
     <Switch value={v} onValueChange={x => { tap(); f(x); }} trackColor={{ true: C.money, false: C.card2 }} />
   );
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
+    <FormScroll iosInsets contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 16, gap: 18 }}>
       <Text style={st.h1}>{t.settings}</Text>
       <NoAds />
 
@@ -137,7 +137,7 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
         </Card>
       </View>
       <Text style={st.foot}>Shiftbook {Constants.expoConfig?.version ?? ''}{'\n'}{Platform.OS === 'android' ? t.aboutAndroid : t.about}</Text>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

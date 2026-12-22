@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
-import { createElement, ReactNode, useSyncExternalStore } from 'react';
+import { ComponentRef, createElement, ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import {
-  Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle,
+  Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, R } from '../theme';
@@ -126,6 +126,37 @@ export function DateTimeField({ label, value, mode, onChange }: { label: string;
   );
 }
 
+/**
+ * ScrollView for forms. Android draws edge to edge, so the window no longer shrinks for the keyboard and it covered the
+ * lower fields: leave room for it and scroll the focused field above it.
+ */
+export function FormScroll({ children, contentContainerStyle, iosInsets }: { children: ReactNode; contentContainerStyle?: StyleProp<ViewStyle>; iosInsets?: boolean }) {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const y = useRef(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let timer: ReturnType<typeof setTimeout>;
+    const show = Keyboard.addListener('keyboardDidShow', e => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, top, _w, h) => {
+          const over = top + h + 24 - e.endCoordinates.screenY;
+          if (over > 0) ref.current?.scrollTo({ y: y.current + over, animated: true });
+        });
+      }, 120);
+    });
+    return () => { clearTimeout(timer); show.remove(); };
+  }, []);
+  return (
+    <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} style={{ flex: 1 }}>
+      <ScrollView ref={ref} contentContainerStyle={contentContainerStyle} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={iosInsets}
+        scrollEventThrottle={32} onScroll={e => { y.current = e.nativeEvent.contentOffset.y; }}>
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
 export function Sheet({ visible, title, onClose, onSave, saveLabel, cancelLabel, children }: {
   visible: boolean; title: string; onClose: () => void; onSave?: () => void; saveLabel?: string; cancelLabel: string; children: ReactNode;
 }) {
@@ -139,10 +170,10 @@ export function Sheet({ visible, title, onClose, onSave, saveLabel, cancelLabel,
           {onSave ? <Pressable onPress={() => { tap(); onSave(); }} hitSlop={10}><Text style={[s.sheetBtn, { color: C.accent, fontWeight: '700' }]}>{saveLabel}</Text></Pressable>
             : <View style={{ width: 60 }} />}
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'ios'} style={{ flex: 1 }}>
+          <FormScroll contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 14 }}>
             {children}
-          </ScrollView>
+          </FormScroll>
         </KeyboardAvoidingView>
       </View>
     </Modal>
