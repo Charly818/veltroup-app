@@ -142,6 +142,16 @@ export function postDueSubs(subs: Sub[], today = dayKey(Date.now())): { txns: Tx
   return { txns, subs: out };
 }
 
+const DAY = 86400e3;
+/** Is `x` the real payment of a subscription recorded (or due) as `s`? Same name, close date, close amount. */
+export function sameSubPayment(s: { merchant: string; amount: number; ts: number }, x: { merchant: string; amount: number; ts: number; kind?: TxnKind; origCur?: string }): boolean {
+  if ((x.kind ?? 'exp') !== 'exp' || Math.abs(x.ts - s.ts) > 3 * DAY) return false;
+  const a = normMerchant(s.merchant), b = normMerchant(x.merchant);
+  if (Math.min(a.length, b.length) < 3 || !(a.includes(b) || b.includes(a))) return false;
+  // the exchange rate moves the price of a foreign subscription
+  return Math.abs(x.amount - s.amount) <= s.amount * (x.origCur ? 0.3 : 0.15);
+}
+
 /** Merchants charged in 2+ different months with a similar amount: likely subscriptions. */
 export function detectSubs(txns: Txn[], subs: Sub[], now = Date.now()): { merchant: string; amount: number; catId: string; last: number }[] {
   const since = addDays(now, -120);

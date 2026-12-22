@@ -1,11 +1,14 @@
 // Bank statement import (CSV / XLS / XLSX): monobank, Privat24, PUMB, Revolut, Wise and generic exports.
 import * as XLSX from 'xlsx';
-import { addDays } from './model';
+import { curCode } from './fx';
+import { addDays, dayKey } from './model';
 import { Category, guessCategory, normMerchant, OTHER_EXP, OTHER_INC, Rule, Txn } from './money';
 
 export type StmtRow = {
   key: string; ts: number; amount: number; kind: 'exp' | 'inc'; merchant: string; catId: string;
   guessed: boolean; dup: boolean; transfer: boolean; selected: boolean;
+  /** ISO currency of the amount when the file names it */
+  cur?: string; origAmount?: number; origCur?: string;
 };
 
 // ---- text decoding (UTF-8 or Windows-1251, which Ukrainian banks still use) ----
@@ -53,12 +56,13 @@ function readGrid(b: Uint8Array): string[][] {
 }
 
 // ---- columns ----
-type Cols = { date: number; time: number; amount: number; debit: number; credit: number; desc: number; desc2: number; mcc: number; cat: number; type: number; state: number };
+type Cols = { date: number; time: number; amount: number; debit: number; credit: number; desc: number; desc2: number; mcc: number; cat: number; type: number; state: number; cur: number; curFixed?: string };
 const has = (h: string, ...w: string[]) => w.some(x => h.includes(x));
+const isoOf = (v?: string): string | undefined => { const s = (v ?? '').trim(); return curCode(s) ?? (/^[A-Z]{3}$/.test(s) ? s : undefined); };
 function findHeader(grid: string[][]): { row: number; cols: Cols } | null {
   for (let r = 0; r < Math.min(grid.length, 40); r++) {
     const hs = grid[r].map(h => h.toLowerCase());
-    const c: Cols = { date: -1, time: -1, amount: -1, debit: -1, credit: -1, desc: -1, desc2: -1, mcc: -1, cat: -1, type: -1, state: -1 };
+    const c: Cols = { date: -1, time: -1, amount: -1, debit: -1, credit: -1, desc: -1, desc2: -1, mcc: -1, cat: -1, type: -1, state: -1, cur: -1 };
     hs.forEach((h, i) => {
       if (!h) return;
       if (c.date < 0 && has(h, 'дата', 'date', 'started date', 'completed date') && !has(h, 'валют')) c.date = i;
@@ -74,6 +78,13 @@ function findHeader(grid: string[][]): { row: number; cols: Cols } | null {
       else if (c.type < 0 && (h === 'type' || h === 'тип' || h === 'тип операції')) c.type = i;
       else if (c.state < 0 && (h === 'state' || h === 'status' || h === 'статус' || h === 'стан')) c.state = i;
     });
+    // currency of the amount column: "(USD)" in its header, else "card currency", else a plain "Currency" column.
+    // Next to "amount in card currency" a plain column names the currency of the purchase, not of that amount.
+    const ah = c.amount >= 0 ? hs[c.amount] : '';
+    c.curFixed = isoOf(grid[r][c.amount]?.match(/[(,]\s*([^\s(),]{1,4})\s*\)?$/)?.[1]);
+    const find = (f: (h: string) => boolean) => hs.findIndex((h, i) => i !== c.amount && f(h));
+    c.cur = find(h => /^(валюта (картки|рахунку)|(card|account) currency)$/.test(h));
+    if (c.cur < 0 && !has(ah, 'валюті картки', 'валюті рахунку', 'card currency')) c.cur = find(h => /^(валюта|currency|currency code)$/.test(h));
     if (c.date >= 0 && (c.amount >= 0 || c.debit >= 0 || c.credit >= 0) && c.desc >= 0) return { row: r, cols: c };
   }
   return null;
@@ -151,14 +162,23 @@ export function parseStatement(bytes: Uint8Array, existing: Txn[], rules: Rule[]
       if (!catId && mk) catId = cats.find(x => x.key === mk)?.id ?? null;
     } else if (/(повернен|refund|cashback|кешбек)/i.test(merchant)) catId = cats.find(x => x.key === 'refund')?.id ?? null;
     const transfer = TRANSFER_RE.test(merchant);
+    const cur = c.curFixed ?? (c.cur >= 0 ? isoOf(g[c.cur]) : undefined);
     rows.push({
       key, ts, amount, kind, merchant, catId: catId ?? (kind === 'exp' ? OTHER_EXP : OTHER_INC), guessed: !!catId,
-      dup: false, transfer, selected: !transfer,
+      dup: false, transfer, selected: !transfer, ...(cur ? { cur } : {}),
     });
   }
   // the same line twice inside one file is still two payments: keep keys unique
   const count = new Map<string, number>();
   for (const x of rows) { const n = count.get(x.key) ?? 0; count.set(x.key, n + 1); if (n) x.key += `_${n}`; }
+  if (!rows.length) return { rows, error: 'empty' };
+  markDups(rows, existing);
+  return { rows: rows.sort((a, b) => b.ts - a.ts) };
+}
+
+/** Marks rows that are already in the journal; call again after converting amounts. */
+export function markDups(rows: StmtRow[], existing: Txn[]) {
+  for (const x of rows) { x.dup = false; x.selected = !x.transfer; }
   // duplicate: already imported, or the same amount and kind within a day (e.g. captured by Apple Pay).
   // One saved operation explains one line only: two equal bus tickets with one captured leave one new.
   const free = new Map(existing.map(x => [x.id, x]));
@@ -168,19 +188,35 @@ export function parseStatement(bytes: Uint8Array, existing: Txn[], rules: Rule[]
     const m = normMerchant(r.merchant).slice(0, 4);
     let best: Txn | null = null;
     for (const x of free.values()) {
-      if (x.kind !== r.kind || Math.abs(x.amount - r.amount) >= 0.01 || Math.abs(x.ts - r.ts) >= 36 * 3600000) continue;
+      const same = Math.abs(x.amount - r.amount) < 0.01 || (!!r.origCur && x.origCur === r.origCur && x.origAmount === r.origAmount);
+      if (x.kind !== r.kind || !same || Math.abs(x.ts - r.ts) >= 36 * 3600000) continue;
       if (x.merchant && m && normMerchant(x.merchant).slice(0, 4) !== m && x.source !== 'applepay' && x.source !== 'notif') continue;
       if (!best || Math.abs(x.ts - r.ts) < Math.abs(best.ts - r.ts)) best = x;
     }
     if (best) { free.delete(best.id); r.dup = true; }
   }
   for (const x of rows) if (x.dup) x.selected = false;
-  if (!rows.length) return { rows, error: 'empty' };
-  return { rows: rows.sort((a, b) => b.ts - a.ts) };
+}
+
+/** Amounts in another currency → app currency at the rate of the operation's day. false when a rate is unavailable (offline). */
+export async function convertRows(rows: StmtRow[], home: string, convert: (a: number, from: string, to: string, ts: number) => Promise<number | null>): Promise<boolean> {
+  const groups = new Map<string, StmtRow[]>();
+  for (const r of rows) if (r.cur && r.cur !== home) { const k = `${r.cur} ${dayKey(r.ts)}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+  const queue = [...groups.values()]; let ok = true;
+  const work = async () => {
+    for (let g = queue.pop(); g && ok; g = queue.pop()) for (const r of g) {
+      const v = await convert(r.amount, r.cur!, home, r.ts);
+      if (v == null) { ok = false; return; }
+      r.origAmount = r.amount; r.origCur = r.cur; r.amount = v; r.cur = home;
+    }
+  };
+  await Promise.all(Array.from({ length: 5 }, work));
+  return ok;
 }
 
 export const rowsToTxns = (rows: StmtRow[]): Txn[] => rows.filter(r => r.selected).map(r => ({
   id: r.key, ts: r.ts, amount: r.amount, kind: r.kind, catId: r.catId, merchant: r.merchant, note: '', source: 'manual',
   review: r.kind === 'exp' && !r.guessed,
+  ...(r.origCur ? { origAmount: r.origAmount, origCur: r.origCur } : {}),
 }));
 export { addDays };

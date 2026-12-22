@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { cloudInit, cloudSave } from './cloud';
 import { dicts, systemLang, T } from './i18n';
 import { Active, DEFAULT_SETTINGS, Rate, Settings, Shift } from './model';
-import { Category, DEFAULT_CATS, guessCategory, normMerchant, OTHER_EXP, postDueSubs, Rule, Sub, Txn } from './money';
+import { Category, DEFAULT_CATS, guessCategory, normMerchant, OTHER_EXP, postDueSubs, sameSubPayment, Rule, Sub, Txn } from './money';
 
 export type State = {
   loaded: boolean; shifts: Shift[]; rates: Rate[]; active: Active | null; settings: Settings;
@@ -109,8 +109,17 @@ export const deleteSub = (id: string) => setState(s => ({ subs: s.subs.filter(x 
 export function postSubs() {
   const { txns, subs } = postDueSubs(state.subs);
   if (!txns.length && subs === state.subs) return;
-  const have = new Set(state.txns.map(x => x.id));
-  setState(s => ({ subs, txns: [...txns.filter(x => !have.has(x.id)), ...s.txns] }));
+  setState(s => {
+    const have = new Set(s.txns.map(x => x.id));
+    let list = s.txns; const add: Txn[] = [];
+    for (const p of txns) {
+      if (have.has(p.id)) continue;
+      // the payment is already here (captured or typed in): link it instead of adding a second one
+      const real = list.find(x => !x.subId && sameSubPayment(p, x));
+      if (real) list = list.map(x => (x === real ? { ...x, subId: p.subId } : x)); else add.push(p);
+    }
+    return { subs, txns: [...add, ...list] };
+  });
 }
 
 export type Incoming = { id: string; amount: number; merchant: string; card?: string; ts: number; kind?: 'exp' | 'inc'; source: 'applepay' | 'notif'; origAmount?: number; origCur?: string };
@@ -139,17 +148,29 @@ export function importIncoming(list: Incoming[]) {
   for (const x of list) if (!seen.has(x.id) && x.amount > 0 && !isRepeatNotif(x, [...recent, ...fresh])) fresh.push(x);
   if (!fresh.length) return 0;
   setState(s => {
-    const add: Txn[] = fresh.map(x => {
+    let list = s.txns; const add: Txn[] = [];
+    for (const x of fresh) {
+      // a subscription already recorded this payment: put the real amount and time there
+      const sub = list.find(y => !!y.subId && (y.source === 'sub' ? sameSubPayment(y, x) : Math.abs(y.ts - x.ts) < 5 * 60e3 && sameSubPayment(y, x)));
+      if (sub) {
+        const { origAmount: _a, origCur: _c, ...rest } = sub;
+        const real: Txn = {
+          ...rest, ts: x.ts, amount: Math.round(x.amount * 100) / 100, source: x.source, card: x.card || undefined,
+          ...(x.origCur ? { origAmount: x.origAmount, origCur: x.origCur } : {}),
+        };
+        list = list.map(y => (y === sub ? real : y));
+        continue;
+      }
       const kind = x.kind ?? 'exp';
       const guess = kind === 'exp' ? guessCategory(x.merchant, s.rules, s.cats) : null;
-      return {
+      add.push({
         id: 'auto_' + x.id, ts: x.ts, amount: Math.round(x.amount * 100) / 100, kind,
         catId: guess ?? (kind === 'exp' ? OTHER_EXP : 'c_other_in'), merchant: x.merchant.trim(), note: '',
         source: x.source, card: x.card || undefined, review: kind === 'exp' && !guess,
         ...(x.origCur ? { origAmount: x.origAmount, origCur: x.origCur } : {}),
-      };
-    });
-    return { txns: [...add, ...s.txns], seen: [...fresh.map(x => x.id), ...s.seen].slice(0, 500) };
+      });
+    }
+    return { txns: [...add, ...list], seen: [...fresh.map(x => x.id), ...s.seen].slice(0, 500) };
   });
   return fresh.length;
 }

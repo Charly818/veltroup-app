@@ -11,7 +11,7 @@ import {
   CAT_COLORS, CAT_ICONS, Category, detectSubs, guessCategory, monthlyCost, nextDate, normMerchant, OTHER_EXP, OTHER_INC, Sub, SubPeriod, Txn, TxnKind,
 } from '../money';
 import { NumInput } from '../screens/Settings';
-import { parseStatement, rowsToTxns, StmtRow } from '../statement';
+import { convertRows, markDups, parseStatement, rowsToTxns, StmtRow } from '../statement';
 import {
   addTxns, deleteCat, deleteSub, deleteTxn, learnRule, postSubs, updateSettings, upsertCat, upsertSub, upsertTxn, useStore, useT,
 } from '../store';
@@ -517,7 +517,8 @@ export function ImportSheet({ visible, onClose, onDone }: { visible: boolean; on
       const bytes = Platform.OS === 'web' && a.file ? new Uint8Array(await a.file.arrayBuffer()) : await new FSFile(a.uri).bytes();
       const res = parseStatement(bytes, txns, rules, cats);
       if (res.error) setErr(res.error === 'pdf' ? t.stmtPdf : res.error === 'empty' ? t.stmtEmpty : t.stmtFormat);
-      else setRows(res.rows);
+      else if (!await convertRows(res.rows, homeCode(settings.currency), convert)) setErr(t.fxOffline);
+      else { markDups(res.rows, txns); setRows(res.rows); }
     } catch { setErr(t.stmtFormat); }
     setBusy(false);
   }
@@ -570,7 +571,7 @@ export function ImportSheet({ visible, onClose, onDone }: { visible: boolean; on
                     <Pressable style={{ flex: 1 }} onPress={() => { tap(); toggle(r.key); }}>
                       <Text style={st.catRowT} numberOfLines={1}>{r.merchant || catName(c, t)}</Text>
                       <Text style={[st.catRowS, !r.guessed && r.kind === 'exp' && { color: C.accent }]} numberOfLines={1}>
-                        {d.getDate()} {t.monthsGen[d.getMonth()]} · {r.kind === 'exp' && !r.guessed ? t.needCat : catName(c, t)}
+                        {d.getDate()} {t.monthsGen[d.getMonth()]} · {r.kind === 'exp' && !r.guessed ? t.needCat : catName(c, t)}{r.origCur && r.origAmount ? ` · ${fmtMoney(r.origAmount, curSymbol(r.origCur))}` : ''}
                         {r.dup ? ` · ${t.dupBadge}` : r.transfer ? ` · ${t.transferBadge}` : ''}
                       </Text>
                     </Pressable>

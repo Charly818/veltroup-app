@@ -5,8 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseBankNotification, parsePaymentText } from '../src/bankParse';
 import { calcAll, DEFAULT_SETTINGS, fmtMoney, parseNum } from '../src/model';
 import { DEFAULT_CATS, guessCategory, nextDate, postDueSubs, Sub } from '../src/money';
-import { parseStatement } from '../src/statement';
-import { deleteRate, getState, importIncoming, Incoming, load, setState, upsertRate } from '../src/store';
+import { convertRows, markDups, parseStatement } from '../src/statement';
+import { deleteRate, getState, postSubs, upsertSub, upsertTxn, importIncoming, Incoming, load, setState, upsertRate } from '../src/store';
 
 const pay = (s: string) => { const p = parsePaymentText(s); return p && [p.amount, p.cur, p.merchant]; };
 const note = (title: string, text: string) => parseBankNotification(title, text)?.amount ?? null;
@@ -85,6 +85,39 @@ test('store: repeated notifications, deleted rate, unreadable journal', async ()
   const m = (AsyncStorage as any)._m as Map<string, string>;
   m.set('shiftbook:v1', '{"shifts":[{'); await load();
   assert.equal(m.get('shiftbook:v1:broken'), '{"shifts":[{');
+});
+test('subscription and the notification about it count once', () => {
+  const now = Date.now(); const day = (n: number) => { const d = new Date(now + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const sub = (id: string, name: string): Sub => ({ id, name, amount: 200, catId: 'c_subs', period: 'month', next: day(-1), active: true, auto: true });
+  const cap = (id: string, merchant: string, amount: number, extra = {}): Incoming => ({ id, ts: now, amount, merchant, kind: 'exp', source: 'applepay', ...extra });
+  const of = (m: string) => getState().txns.filter(x => x.merchant.toLowerCase().includes(m));
+  setState(() => ({ txns: [], subs: [], seen: [] }));
+  // recorded by the subscription first, captured later: the real amount replaces it
+  upsertSub(sub('a', 'Netflix')); postSubs(); assert.equal(of('netflix').length, 1);
+  importIncoming([cap('n1', 'NETFLIX.COM', 230, { origAmount: 5.2, origCur: 'USD' })]);
+  assert.deepEqual(of('netflix').map(x => [x.amount, x.subId, x.catId, x.origCur]), [[230, 'a', 'c_subs', 'USD']]);
+  importIncoming([cap('n2', 'Netflix.com', 230, { ts: now + 36e5 })]); assert.equal(of('netflix').length, 2); // a separate later payment stays
+  // captured first, due later
+  importIncoming([cap('s1', 'Spotify AB', 200)]); upsertSub(sub('b', 'Spotify')); postSubs();
+  assert.deepEqual(of('spotify').map(x => [x.amount, x.subId]), [[200, 'b']]);
+  // other shop, or a very different amount: both stay
+  upsertSub(sub('c', 'Megogo')); postSubs(); importIncoming([cap('m1', 'Megogo', 900), cap('m2', 'АТБ', 200)]);
+  assert.equal(of('megogo').length, 2);
+});
+test('statement currency', async () => {
+  const p = (csv: string) => parseStatement(new TextEncoder().encode(csv), [], [], DEFAULT_CATS).rows;
+  const rev = p('Type,Started Date,Description,Amount,Currency,State\nCard Payment,2026-12-01 10:00:00,Tesco,-10.00,EUR,COMPLETED\nCard Payment,2026-12-01 11:00:00,Lidl,-3.00,UAH,COMPLETED\n');
+  assert.deepEqual(rev.map(r => r.cur), ['UAH', 'EUR']);
+  const mono = 'Дата i час операції;Деталі операції;MCC;Сума в валюті картки (UAH);Сума в валюті операції;Валюта\n01.12.2026 10:00:00;Steam;5816;-431,20;-10,80;USD\n';
+  assert.deepEqual(p(mono).map(r => [r.amount, r.cur]), [[431.2, 'UAH']]);
+  assert.deepEqual(p(mono.replace('(UAH)', '(USD)')).map(r => r.cur), ['USD']);
+  assert.deepEqual(p('Дата;Опис операції;Сума в валюті картки;Валюта картки;Сума в валюті транзакції;Валюта транзакції\n01.12.2026;АТБ;-50,00;UAH;-1,00;EUR\n').map(r => r.cur), ['UAH']);
+  assert.deepEqual(p('Дата;Опис;Сума\n01.12.2026;АТБ;-50,00\n').map(r => r.cur), [undefined]);
+  assert.equal(await convertRows(rev, 'UAH', async a => a * 50), true);
+  assert.deepEqual(rev.map(r => [r.amount, r.origAmount, r.origCur]), [[3, undefined, undefined], [500, 10, 'EUR']]);
+  const saved: any = [{ id: 'auto_9', ts: rev[1].ts, amount: 498, origAmount: 10, origCur: 'EUR', kind: 'exp', catId: 'x', merchant: 'Tesco', note: '', source: 'applepay' }];
+  markDups(rev, saved); assert.deepEqual(rev.map(r => r.dup), [false, true]);
+  assert.equal(await convertRows(p('Date,Description,Amount,Currency\n2026-12-01,A,-1.00,EUR\n'), 'UAH', async () => null), false);
 });
 test('pay: overtime and weekend', () => {
   const start = new Date(2026, 11, 21, 9).getTime(); // Monday
