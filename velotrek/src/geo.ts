@@ -32,6 +32,23 @@ export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+export const MOVING = 1;   // м/с — нижче вважаємо, що стоїмо
+
+/** Скільки секунд із dt тривав рух на відрізку d метрів (решта — стояння, напр. на світлофорі). */
+export const movingTime = (d: number, dt: number, spd: number) =>
+  d / dt >= MOVING ? dt : Math.min(dt, d / Math.max(spd, MOVING / 2));
+
+/**
+ * Середня швидкість не може перевищувати максимальну. Версії до 1.0.3 додавали відстань
+ * без часу під час повільного руху, тож у їхніх поїздках відновлюємо час руху.
+ */
+export function consistent<T extends Omit<Ride, 'points'>>(r: T): T {
+  if (!(r.distance > 0) || r.distance / (r.movingMs / 1000) <= r.maxSpeed * 1.02) return r;
+  const need = r.maxSpeed > 0 ? (r.distance / r.maxSpeed) * 1000 : Infinity;
+  const movingMs = Math.max(r.movingMs, Math.min(need, r.totalMs));
+  return movingMs > 0 ? { ...r, movingMs, maxSpeed: Math.max(r.maxSpeed, r.distance / (movingMs / 1000)) } : r;
+}
+
 export const kmh = (ms: number) => ms * 3.6;
 
 export function fmtDuration(ms: number, short = false) {
@@ -59,10 +76,11 @@ export function metFor(kmhSpeed: number) {
 export function preview(points: Pt[], max = 80): [number, number][] {
   if (!points.length) return [];
   const step = Math.max(1, Math.floor(points.length / max));
+  const at = (p: Pt): [number, number] => [Number(p.lat.toFixed(5)), Number(p.lon.toFixed(5))];
   const out: [number, number][] = [];
-  for (let i = 0; i < points.length; i += step) out.push([points[i].lat, points[i].lon]);
+  for (let i = 0; i < points.length; i += step) out.push(at(points[i]));
   const l = points[points.length - 1];
-  out.push([l.lat, l.lon]);
+  out.push(at(l));
   return out;
 }
 

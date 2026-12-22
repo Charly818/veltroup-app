@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Alert, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { MapView, MapViewRef, Marker } from '../map';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,9 +22,15 @@ type Props = { id: string | null; badges?: string[]; onClose: () => void; mapThe
 export function RideDetail({ id, badges = [], onClose, mapTheme }: Props) {
   const [ride, setRide] = useState<Ride | null>(null);
   const insets = useSafeAreaInsets();
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
+    if (!id) return; // під час закриття лишаємо вміст, щоб не блимав індикатор
+    let alive = true;
     setRide(null);
-    if (id) getRide(id).then(setRide);
+    const fail = () => { if (alive) { Alert.alert('Не вдалося відкрити поїздку'); close.current(); } };
+    getRide(id).then(r => { if (!r) fail(); else if (alive) setRide(r); }).catch(fail);
+    return () => { alive = false; };
   }, [id]);
 
   return (
@@ -34,7 +40,7 @@ export function RideDetail({ id, badges = [], onClose, mapTheme }: Props) {
           <ActivityIndicator color={C.accent} style={{ marginTop: 120 }} />
         ) : (
           <>
-            <Content ride={ride} badges={badges} onClose={onClose} mapTheme={mapTheme} />
+            <Content key={ride.id} ride={ride} badges={badges} onClose={onClose} mapTheme={mapTheme} />
             <View style={{ paddingBottom: insets.bottom }}>
               <AdBanner />
             </View>
@@ -49,11 +55,14 @@ function Content({ ride, badges, onClose, mapTheme }: {
   ride: Ride; badges: string[]; onClose: () => void; mapTheme: MapTheme;
 }) {
   const map = useRef<MapViewRef>(null);
+  // на Android вікно на весь екран і заходить під статус-бар, на iOS це картка
+  const insets = useSafeAreaInsets();
+  const top = Platform.OS === 'android' ? insets.top : 0;
   const coords = useMemo(() => ride.points.map(p => ({ latitude: p.lat, longitude: p.lon })), [ride]);
   const avg = ride.movingMs > 0 ? kmh(ride.distance / (ride.movingMs / 1000)) : 0;
 
   const fit = () => map.current?.fitToCoordinates(coords, {
-    edgePadding: { top: 60, bottom: 40, left: 40, right: 40 }, animated: true,
+    edgePadding: { top: 60 + top, bottom: 40, left: 40, right: 40 }, animated: true,
   });
 
   async function share() {
@@ -83,10 +92,11 @@ function Content({ ride, badges, onClose, mapTheme }: {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
-      <View style={styles.mapBox}>
+      <View style={[styles.mapBox, { height: 340 + top }]}>
         <MapView
           ref={map} style={StyleSheet.absoluteFill} {...mapThemeProps(mapTheme)}
           onMapReady={() => setTimeout(fit, 250)} showsPointsOfInterests={false}
+          {...(Platform.OS === 'android' ? { attributionPosition: { bottom: 12, left: 12 } } : {})}
         >
           <SpeedTrack points={ride.points} version={0} />
           <Marker coordinate={{ latitude: first.lat, longitude: first.lon }} anchor={{ x: 0.5, y: 0.5 }}>
@@ -96,7 +106,7 @@ function Content({ ride, badges, onClose, mapTheme }: {
             <View style={[styles.pin, { backgroundColor: C.danger }]}><Ionicons name="flag" size={10} color="#fff" /></View>
           </Marker>
         </MapView>
-        <Pressable onPress={onClose} style={styles.close} hitSlop={10}>
+        <Pressable onPress={onClose} style={[styles.close, { top: 14 + top }]} hitSlop={10}>
           <Ionicons name="chevron-down" size={22} color={C.text} />
         </Pressable>
         <Legend />
@@ -248,7 +258,7 @@ function Splits({ ride }: { ride: Ride }) {
   }, [grow]);
   if (!ride.splits.length) return null;
   const speeds = ride.splits.map(s => (s.ms > 0 ? 3600000 / s.ms : 0));
-  const best = Math.max(...speeds);
+  const best = Math.max(...speeds, 0.1);
   return (
     <Animated.View style={[styles.card, enter]}>
       <View style={styles.cardHead}>
@@ -278,9 +288,9 @@ function Splits({ ride }: { ride: Ride }) {
 }
 
 const styles = StyleSheet.create({
-  mapBox: { height: 340, backgroundColor: C.cardSolid },
+  mapBox: { backgroundColor: C.cardSolid },
   close: {
-    position: 'absolute', top: 14, left: 14, width: 40, height: 40, borderRadius: 20,
+    position: 'absolute', left: 14, width: 40, height: 40, borderRadius: 20,
     backgroundColor: 'rgba(10,11,13,0.7)', alignItems: 'center', justifyContent: 'center',
   },
   legend: {
