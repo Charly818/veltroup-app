@@ -74,6 +74,18 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am force-stop $P; sleep 1
 adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 12; shot 15-widget-link-cold
 has "Merchants"
+# Android 15+ hides from other apps the texts that look like one-time codes (5-8 letters and digits: "SILPO2", "12500").
+# Switching off the system's "Enhanced notifications" (the notification assistant) should bring them back.
+money() { adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 6; }
+adb shell "cmd notification post -t monobank tagI '🛒 148 uah SILPO Баланс 100 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagJ 'Оплата 12500.00 uah NOVA Баланс 100 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagK 'Оплата 12 600,00 uah ROZETKA Баланс 100 uah'"; sleep 2
+money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 16-codes; for s in 148 "500 ₴" "600 ₴"; do has "$s"; done
+A=$(adb shell settings get secure enabled_notification_assistant | tr -d '\r'); echo "assistant: $A" >> "logs/$API-steps.txt"
+adb shell cmd notification disallow_assistant "$A"; sleep 3
+adb shell "cmd notification post -t monobank tagL '🛒 144 uah SILPO4 Баланс 100 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagM 'Оплата 12700.00 uah NOVA Баланс 100 uah'"; sleep 2
+money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 17-codes-off; for s in SILPO4 "700 ₴"; do has "$s"; done
 echo "pid at end: $(adb shell pidof $P || echo DEAD)" | tee -a "logs/$API-steps.txt"
 adb logcat -d > "logs/$API-logcat.txt"
 grep -nE "FATAL|AndroidRuntime|ReactNativeJS|WorkDatabase" "logs/$API-logcat.txt" | head -60
