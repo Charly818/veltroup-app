@@ -1,37 +1,49 @@
 import { memo, useMemo } from 'react';
+import { Platform } from 'react-native';
 import { Polyline } from '../map';
 import Svg, { Circle, Polyline as SvgLine } from 'react-native-svg';
 import { kmh, Pt } from '../geo';
 import { C, speedColor } from '../theme';
 
-/** Лінія треку на карті, розфарбована за швидкістю. Розриви після паузи — окремі відрізки. */
+const CHUNK = 400;
+
+/**
+ * Лінія треку на карті, розфарбована за швидкістю. Розриви після паузи — окремі відрізки.
+ * Ділиться на шматки: під час поїздки перемальовується лише останній, а не весь маршрут.
+ * `version` змінюйте, коли додаються точки (масив той самий).
+ */
 export const SpeedTrack = memo(function SpeedTrack({ points, version }: { points: Pt[]; version: number }) {
-  const segs = useMemo(() => {
-    const out: Pt[][] = [];
-    let cur: Pt[] = [];
-    for (const p of points) {
-      if (p.brk && cur.length) { out.push(cur); cur = []; }
-      cur.push(p);
+  const pieces = useMemo(() => {
+    const out: [number, number][] = [];
+    let start = 0;
+    for (let i = 1; i <= points.length; i++) {
+      const end = i === points.length || !!points[i].brk;
+      if (!end && i - start < CHUNK) continue;
+      if (i - start > 1) out.push([start, i]);
+      start = end ? i : i - 1; // сусідні шматки мають спільну точку, щоб лінія не рвалася
     }
-    if (cur.length) out.push(cur);
-    return out.filter(s => s.length > 1);
+    return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [points, version]);
 
   return (
     <>
-      {segs.map((s, i) => (
-        <Polyline
-          key={`${i}-${s.length}`}
-          coordinates={s.map(p => ({ latitude: p.lat, longitude: p.lon }))}
-          strokeColors={s.map(p => speedColor(kmh(p.spd)))}
-          strokeColor={C.accent}
-          strokeWidth={6}
-          lineCap="round"
-          lineJoin="round"
-        />
+      {pieces.map(([from, to]) => (
+        // Apple Maps не оновлює кольори наявної лінії, тож шматок, що росте, там створюється заново
+        <Piece key={Platform.OS === 'ios' ? `${from}-${to}` : from} points={points} from={from} to={to} />
       ))}
     </>
+  );
+});
+
+const Piece = memo(function Piece({ points, from, to }: { points: Pt[]; from: number; to: number }) {
+  const [coords, colors] = useMemo(() => {
+    const s = points.slice(from, to);
+    return [s.map(p => ({ latitude: p.lat, longitude: p.lon })), s.map(p => speedColor(kmh(p.spd)))];
+  }, [points, from, to]);
+  return (
+    <Polyline coordinates={coords} strokeColors={colors} strokeColor={C.accent} strokeWidth={6}
+      lineCap="round" lineJoin="round" />
   );
 });
 

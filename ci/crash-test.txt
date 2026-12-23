@@ -1,1 +1,1 @@
-veltroup-play-31 com.veltroup.tracker
+velotrek-play-36 com.ch4r1y.velotrek

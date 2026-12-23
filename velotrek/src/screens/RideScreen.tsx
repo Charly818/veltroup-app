@@ -63,7 +63,7 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
   setPanelRef.current = setPanel;
   // свайп униз — згорнути, угору — розгорнути; тап по ручці — перемкнути
   const drag = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 18 && Math.abs(g.dy) > Math.abs(g.dx),
     onPanResponderRelease: (_, g) => {
       if (g.dy > 24) setPanelRef.current(true);
       else if (g.dy < -24) setPanelRef.current(false);
@@ -73,24 +73,26 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
 
   // власна стрілка замість системної крапки
   const arrow = userMarker === 'arrow';
-  const me = useMyLocation(arrow, ride.status);
+  // MapLibre на Android не повідомляє позицію крапки, тож стежимо самі й у режимі «Кружечок»
+  const own = arrow || Platform.OS === 'android';
+  const me = useMyLocation(own, active);
   const [camHeading, setCamHeading] = useState(0);
-  const acc = arrow ? me?.acc ?? null : dotAcc;
+  const acc = own ? me?.acc ?? null : dotAcc;
 
   // стеження камерою за стрілкою (системне followsUserLocation працює лише з крапкою)
   const zoomed = useRef(false);
   const lat = me?.lat, lon = me?.lon;
   useEffect(() => {
-    if (!arrow || !follow || lat == null || lon == null) return;
+    if (!own || !follow || lat == null || lon == null) return;
     const center = { latitude: lat, longitude: lon };
     map.current?.animateCamera(zoomed.current ? { center } : { center, ...CLOSE }, { duration: 500 });
     zoomed.current = true;
-  }, [arrow, follow, lat, lon, small]);
+  }, [own, follow, lat, lon, small, active]);
 
   // зі звичайною крапкою: перший раз наближаємо до себе, а не лишаємо карту на всю країну
   const dotZoomed = useRef(false);
   const onUserLoc = (c?: { latitude: number; longitude: number }) => {
-    if (arrow || dotZoomed.current || !c) return;
+    if (own || dotZoomed.current || !c) return;
     dotZoomed.current = true;
     map.current?.animateCamera({ center: { latitude: c.latitude, longitude: c.longitude }, ...CLOSE }, { duration: 600 });
   };
@@ -131,6 +133,8 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
       setCountdown(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await start();
+    } catch {
+      Alert.alert('Не вдалося почати запис', 'Перевірте, чи ввімкнено геолокацію, і спробуйте ще раз.');
     } finally {
       setCountdown(null);
       starting.current = false;
@@ -145,9 +149,10 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
 
   const recenter = () => {
     setFollow(true);
+    // наближення зробить ефект стеження: дві анімації підряд перебивали б одна одну
+    if (me) { zoomed.current = false; return; }
     const last = ride.points[ride.points.length - 1];
-    const p = me ?? last;
-    if (p) map.current?.animateCamera({ center: { latitude: p.lat, longitude: p.lon }, ...CLOSE }, { duration: 600 });
+    if (last) map.current?.animateCamera({ center: { latitude: last.lat, longitude: last.lon }, ...CLOSE }, { duration: 600 });
   };
 
   const t = totalMs(ride);
@@ -159,9 +164,10 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
         ref={map}
         style={StyleSheet.absoluteFill}
         showsUserLocation={!arrow}
-        followsUserLocation={follow && !arrow}
+        followsUserLocation={follow && !own}
         {...mapThemeProps(mapTheme)}
         showsCompass={false}
+        {...(Platform.OS === 'android' ? { attributionPosition: { top: insets.top + 56, left: 16 } } : {})}
         showsPointsOfInterests={false}
         onPanDrag={() => follow && setFollow(false)}
         onUserLocationChange={e => {
@@ -174,7 +180,7 @@ export function RideScreen({ onFinished, week, bottomInset, mapTheme, userMarker
         }}
         mapPadding={{ top: 0, left: 0, right: 0, bottom: !active ? 230 : small ? 130 : 420 }}
       >
-        <SpeedTrack points={ride.points} version={ride.version} />
+        <SpeedTrack points={ride.points} version={ride.points.length} />
         {arrow && me && <UserArrow loc={me} mapHeading={camHeading} />}
       </MapView>
 
