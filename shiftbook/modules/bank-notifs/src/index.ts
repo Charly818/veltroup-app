@@ -4,7 +4,7 @@ type Native = {
   isEnabled(): boolean; openSettings(): void; getPending(): string; remove(ids: string[]): void;
   getAllApps(): boolean; setAllApps(v: boolean): void;
 };
-export type BankNotif = { id: string; app: string; title: string; text: string; ts: number };
+export type BankNotif = { id: string; app: string; title: string; text: string; ts: number; known?: boolean };
 const N = requireOptionalNativeModule<Native>('BankNotifs');
 
 export const available = () => !!N;

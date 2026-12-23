@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
+import { isBankName } from './bankParse';
 import { cloudInit, cloudSave } from './cloud';
 import { dicts, systemLang, T } from './i18n';
 import { Active, DEFAULT_SETTINGS, Rate, Settings, Shift } from './model';
@@ -146,6 +147,18 @@ export function importIncoming(list: Incoming[]) {
   const recent = state.txns.filter(x => x.source === 'notif');
   const fresh: Incoming[] = [];
   for (const x of list) if (!seen.has(x.id) && x.amount > 0 && !isRepeatNotif(x, [...recent, ...fresh])) fresh.push(x);
+  // the bank and the wallet report one payment: when the recorded one has no shop, take it from the other
+  const noShop = (x: { merchant: string }) => !x.merchant.trim() || isBankName(x.merchant);
+  const named = list.filter(x => !seen.has(x.id) && !noShop(x) && !fresh.includes(x));
+  for (const x of fresh) if (noShop(x)) x.merchant = named.find(y => isRepeatNotif(y, [x]))?.merchant ?? x.merchant;
+  const fill = (t: Txn) => (t.source === 'notif' && noShop(t) ? named.find(y => isRepeatNotif(y, [t])) : undefined);
+  if (recent.some(fill)) setState(s => ({
+    txns: s.txns.map(t => {
+      const y = fill(t); if (!y) return t;
+      const guess = t.review ? guessCategory(y.merchant, s.rules, s.cats) : null;
+      return { ...t, merchant: y.merchant.trim(), ...(guess ? { catId: guess, review: false } : {}) };
+    }),
+  }));
   if (!fresh.length) return 0;
   setState(s => {
     let list = s.txns; const add: Txn[] = [];

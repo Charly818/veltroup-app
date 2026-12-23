@@ -39,8 +39,10 @@ p=$(xy "Read all apps"); [ -n "$p" ] && adb shell input tap 905 $(echo $p | awk 
 tapt "Close"
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell "cmd notification post -t Bank tagA 'Paid £12.40 at Tesco'"; sleep 2
-adb shell "cmd notification post -t Bank tagB '\$1,234.50 at Amazon'"; sleep 2
-adb shell "cmd notification post -t Bank tagC '12:30 150 uah Silpo'"; sleep 3
+adb shell "cmd notification post -t Bank tagB 'Spent \$1,234.50 at Amazon'"; sleep 2
+adb shell "cmd notification post -t Bank tagC '12:30 paid 150 uah Silpo'"; sleep 2
+adb shell "cmd notification post -t Bank tagD 'Buy now, pay later: \$354'"; sleep 2
+adb shell "cmd notification post -t MAGAZYN tagE 'Visa *1218 334,55 uah'"; sleep 3
 adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 8; shot 11-after-notifs
 tapt "Transactions" 1; shot 12-ops
 tapt "Settings"; shot 13-settings

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { parseBankNotification, parsePaymentText } from '../src/bankParse';
+import { isPaymentNotice, parseBankNotification, parsePaymentText } from '../src/bankParse';
 import { calcAll, DEFAULT_SETTINGS, fmtMoney, parseNum } from '../src/model';
 import { DEFAULT_CATS, guessCategory, nextDate, postDueSubs, Sub } from '../src/money';
 import { convertRows, markDups, parseStatement } from '../src/statement';
@@ -36,6 +36,23 @@ test('what counts as a payment', () => {
   assert.equal(note('ПриватБанк', 'Код 1234 для 500 грн'), null);
   assert.equal(note('ПриватБанк', 'Кредитний ліміт 5000 грн'), null);
   assert.equal(note('monobank', 'Оплату 500 грн відхилено'), null);
+});
+test('chats and bank adverts are not payments', () => {
+  const TG = 'org.telegram.messenger';
+  assert.equal(isPaymentNotice('Ч@ТИК', 'з Ч@ТИК с 45,13 ₴', TG, false), false);
+  assert.equal(isPaymentNotice('Мама', 'оплата 500 грн *1234', TG, false), false);
+  assert.equal(isPaymentNotice('Shop', 'Навушники 500 грн', 'com.shop', false), false);
+  for (const s of ['Оплачуйте товар частинами від 354 ₴ на місяць', 'Оплачуйте товар частинами. 354 ₴ × 3', 'Знижка до 500 ₴ на все', 'Отримайте 100 ₴ за друга', 'Buy now, pay later: $50']) assert.equal(isPaymentNotice('monobank', s, 'com.ftband.mono', true), false, s);
+  const real: [string, string][] = [['monobank', 'Оплата частинами −354 ₴ Rozetka'], ['MAGAZYN', '334,55 ₴ with Visa ••1218'], ['MAGAZYN', '334,55 ₴'], ['MAGAZYN', 'Картка 1218 334,55 грн'], ['MAGAZYN', '1218\n334,55₴'], ['Bank', 'Paid £12.40 at Tesco'], ['АТБ', '−149,00₴ Баланс 1 000,00₴'], ['АТБ', '−149 ₴. Отримайте кешбек у грудні']];
+  for (const [a, b] of real) for (const known of [true, false]) assert.equal(isPaymentNotice(a, b, 'com.some.bank', known), true, b);
+});
+test('card digits and shop names', () => {
+  const p = (a: string, b: string) => { const x = parseBankNotification(a, b)!; return [x.amount, x.merchant]; };
+  for (const s of ['Visa ••1218 334,55 ₴', 'Visa ··1218 334,55 ₴', 'Картка 1218 334,55 грн', '1218\n334,55₴', '334,55 ₴ with Visa •••• 1218']) assert.deepEqual(p('MAGAZYN', s), [334.55, 'MAGAZYN'], s);
+  assert.deepEqual(p('Приват24', 'Оплата карткою *1218 SILPO 149.00 UAH'), [149, 'SILPO']);
+  assert.deepEqual(p('Приват24', 'Оплата карткою Visa *1218 SILPO 149.00 UAH'), [149, 'SILPO']);
+  assert.deepEqual(p('Paid with card', '149 ₴ MAGAZYN'), [149, 'MAGAZYN']);
+  assert.deepEqual(p('monobank', '−149,00₴ Баланс 1 000,00₴'), [149, 'monobank']);
 });
 test('subscriptions', () => {
   assert.equal(nextDate(nextDate('2027-01-31', 'month', 31), 'month', 31), '2027-03-31');
@@ -85,6 +102,15 @@ test('store: repeated notifications, deleted rate, unreadable journal', async ()
   const m = (AsyncStorage as any)._m as Map<string, string>;
   m.set('shiftbook:v1', '{"shifts":[{'); await load();
   assert.equal(m.get('shiftbook:v1:broken'), '{"shifts":[{');
+});
+test('one payment from the bank and the wallet keeps the shop name', () => {
+  const T = Date.now();
+  const n = (app: string, h: number, merchant: string, ts = T): Incoming => ({ id: `${app}_${ts}_${h}`, ts, amount: 334.55, merchant, kind: 'exp', source: 'notif' });
+  const shops = () => getState().txns.map(x => x.merchant);
+  const reset = () => setState(() => ({ txns: [], subs: [], seen: [] }));
+  reset(); importIncoming([n('bank', 1, ''), n('wallet', 2, 'MAGAZYN')]); assert.deepEqual(shops(), ['MAGAZYN']);
+  reset(); importIncoming([n('bank', 1, 'monobank')]); importIncoming([n('wallet', 2, 'MAGAZYN', T + 2000)]); assert.deepEqual(shops(), ['MAGAZYN']);
+  reset(); importIncoming([n('wallet', 2, 'MAGAZYN')]); importIncoming([n('bank', 1, 'monobank')]); assert.deepEqual(shops(), ['MAGAZYN']);
 });
 test('subscription and the notification about it count once', () => {
   const now = Date.now(); const day = (n: number) => { const d = new Date(now + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

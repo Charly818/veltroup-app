@@ -18,16 +18,19 @@ class BankNotificationService : NotificationListenerService() {
     try {
       val pkg = sbn.packageName ?: return
       if (pkg == packageName) return
+      val known = BankNotifsStore.knownApp(pkg)
+      if (!known && CHAT.containsMatchIn(pkg)) return
       val ex = sbn.notification?.extras ?: return
       val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
       val text = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         ?: ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
       val all = "$title $text"
-      if (!BankNotifsStore.knownApp(pkg) && !BankNotifsStore.allApps(this)) return
+      if (!known && !BankNotifsStore.allApps(this)) return
       if (!MONEY.containsMatchIn(all)) return
       BankNotifsStore.add(this, JSONObject().apply {
         put("id", "${pkg}_${sbn.postTime}_${(title + text).hashCode()}")
         put("app", pkg)
+        put("known", known)
         put("title", title)
         put("text", text)
         put("ts", sbn.postTime)
@@ -37,6 +40,8 @@ class BankNotificationService : NotificationListenerService() {
   }
 
   companion object {
+    /** Messengers, social networks, mail and browsers: a sum in a chat is not a payment. Same list in src/bankParse.ts. */
+    private val CHAT = Regex("""telegram|whatsapp|viber|securesms|signal|facebook|messenger|instagram|discord|slack|snapchat|skype|tiktok|musically|twitter|reddit|linkedin|vkontakte|tencent|line\.android|android\.gm|mail|outlook|chrome|firefox|browser|youtube|microsoft\.teams""", RegexOption.IGNORE_CASE)
     private val MONEY = Regex("""\d[\d\s.,]*\s?(₴|грн|uah|us\$|\$|usd|дол|€|eur|євро|£|gbp|zł|pln|chf|czk|kč)|(₴|\$|€|£|zł|kč|uah|usd|eur|gbp|pln|chf|czk)\s?[-−–+]?\s?\d""", RegexOption.IGNORE_CASE)
   }
 }
