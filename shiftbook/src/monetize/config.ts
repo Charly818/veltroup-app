@@ -4,4 +4,7 @@ export const AD_UNIT_BANNER_ANDROID = __DEV__ ? 'ca-app-pub-3940256099942544/921
 export const SUB_MONTHLY = 'com.ch4r1y.shiftbook.noads.monthly';
 export const SUB_YEARLY = 'com.ch4r1y.shiftbook.noads.yearly';
 export const SUBS = [SUB_MONTHLY, SUB_YEARLY];
+/** one-time "no ads forever" (in-app, non-consumable; can be gifted with Play promo codes) */
+export const LIFETIME = 'com.ch4r1y.shiftbook.noads.lifetime';
+export const ALL_SKUS = [...SUBS, LIFETIME];
 export const PRIVACY_URL = 'https://charly818.github.io/veltroup/shiftbook/privacy.html';

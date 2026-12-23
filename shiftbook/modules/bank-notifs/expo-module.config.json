@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.ch4r1y.banknotifs.BankNotifsModule"]
+  }
+}

@@ -2,12 +2,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Calc, fmtDur, fmtMoney, hhmm, Rate, Shift } from '../model';
 import { T } from '../i18n';
 import { C, num } from '../theme';
+import { useStore } from '../store';
 import { tap } from './ui';
 
 export function ShiftRow({ shift, calc, rate, t, cur, onPress, showDate }: {
   shift: Shift; calc?: Calc; rate?: Rate; t: T; cur: string; onPress: () => void; showDate?: boolean;
 }) {
   const d = new Date(shift.start);
+  const unitsView = useStore().settings.unitsView !== false;
   return (
     <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>
       <View style={[st.bar, { backgroundColor: rate?.color ?? C.dim }]} />
@@ -26,7 +28,7 @@ export function ShiftRow({ shift, calc, rate, t, cur, onPress, showDate }: {
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         <Text style={[st.pay, num]}>{fmtMoney(calc?.pay ?? 0, cur)}</Text>
         <Text style={[st.sub, num]}>
-          {fmtDur(calc?.hours ?? 0, t.hoursShort, t.minShort)}{calc && calc.otHours > 0 ? ' ⚡' : ''}
+          {unitsView && shift.units ? `${(Math.round(shift.units * 100) / 100).toString().replace('.', ',')} ${rate?.unit || t.unitPh}` : fmtDur(calc?.hours ?? 0, t.hoursShort, t.minShort)}{calc && calc.otHours > 0 ? ' ⚡' : ''}
         </Text>
       </View>
     </Pressable>

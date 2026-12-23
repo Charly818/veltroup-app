@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { calcAll, fmtDur, fmtMoney, hasUnits, parseNum, Shift, uid } from '../model';
+import { addDays, calcAll, fmtDur, fmtMoney, hasUnits, parseNum, Shift, uid } from '../model';
 import { deleteShift, upsertShift, useStore, useT } from '../store';
 import { C, num } from '../theme';
 import { Btn, confirm, DateTimeField, Field, Sheet, tap } from './ui';
@@ -39,15 +39,17 @@ export function ShiftEditor({ target, onClose }: { target: EditTarget; onClose: 
     const e = new Date(start); const ee = new Date(end);
     e.setHours(ee.getHours(), ee.getMinutes(), 0, 0);
     let ms = e.getTime();
-    if (ms <= start) ms += 86400000;
+    if (ms <= start) ms = addDays(ms, 1);
     return ms;
   }, [start, end]);
 
+  const rate = rates.find(r => r.id === rateId);
   const draft: Shift = {
     id: target?.shift?.id ?? '__draft', start, end: realEnd, breakMin: Math.round(parseNum(brk)),
-    rateId, note: note.trim(), extra: parseNum(extra), units: parseNum(units) || undefined,
+    rateId, note: note.trim(), extra: parseNum(extra),
+    // quantity typed for a piecework rate doesn't stay on the shift after switching to an hourly one
+    units: !rate || hasUnits(rate) ? parseNum(units) || undefined : undefined,
   };
-  const rate = rates.find(r => r.id === rateId);
   const preview = useMemo(() => {
     const list = [...shifts.filter(x => x.id !== draft.id), draft];
     return calcAll(list, rates, settings).get(draft.id);

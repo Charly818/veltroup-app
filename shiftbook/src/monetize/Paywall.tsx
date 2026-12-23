@@ -5,7 +5,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../store';
 import { C, num, R } from '../theme';
-import { PRIVACY_URL, SUB_MONTHLY, SUB_YEARLY } from './config';
+import { LIFETIME, PRIVACY_URL, SUB_MONTHLY, SUB_YEARLY } from './config';
 import { buy, loadProducts, Prices, restore, useAdFree } from './premium';
 
 export function Paywall({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -41,11 +41,14 @@ export function Paywall({ visible, onClose }: { visible: boolean; onClose: () =>
           <View style={{ gap: 10, marginTop: 22 }}>
             <Option label={t.subMonthly} price={prices[SUB_MONTHLY]} period={t.perMonthShort} on={sel === SUB_MONTHLY} onPress={() => setSel(SUB_MONTHLY)} />
             <Option label={t.subYearly} price={prices[SUB_YEARLY]} period={t.perYearShort} tag={t.better} on={sel === SUB_YEARLY} onPress={() => setSel(SUB_YEARLY)} />
+            {prices[LIFETIME] ? (
+              <Option label={t.forever} price={prices[LIFETIME]} period={t.oneTime} tag={t.noSubTag} on={sel === LIFETIME} onPress={() => setSel(LIFETIME)} />
+            ) : null}
             {missing && <Text style={st.err}>{t.pricesNA}</Text>}
           </View>
         )}
         <Pressable disabled={!canBuy} onPress={onBuy} style={[st.buy, { opacity: canBuy ? 1 : 0.4 }]}>
-          {busy ? <ActivityIndicator color={C.bg} /> : <Text style={st.buyText}>{t.subscribe}</Text>}
+          {busy ? <ActivityIndicator color={C.bg} /> : <Text style={st.buyText}>{sel === LIFETIME ? t.buyOnce : t.subscribe}</Text>}
         </Pressable>
         <Pressable disabled={busy} onPress={onRestore} style={st.restore} hitSlop={6}><Text style={st.restoreText}>{t.restore}</Text></Pressable>
         <Text style={st.legal}>{t.subLegal}</Text>

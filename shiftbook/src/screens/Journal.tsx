@@ -38,13 +38,16 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
   const tot = totals(shifts, calc, from, to);
 
   const byDay = useMemo(() => {
-    const m = new Map<string, { hours: number; pay: number }>();
+    const m = new Map<string, DayV>();
     for (const s of inPeriod) {
       const k = dayKey(s.start); const c = calc.get(s.id)!;
-      const v = m.get(k) ?? { hours: 0, pay: 0 }; v.hours += c.hours; v.pay += c.pay; m.set(k, v);
+      const v = m.get(k) ?? { hours: 0, pay: 0, units: 0, unit: '' }; v.hours += c.hours; v.pay += c.pay;
+      if (s.units) { v.units += s.units; v.unit ||= (s.rateId && rateById.get(s.rateId)?.unit) || t.unitPh; }
+      m.set(k, v);
     }
     return m;
-  }, [inPeriod, calc]);
+  }, [inPeriod, calc, rateById, t]);
+  const unitsView = settings.unitsView !== false;
 
   const label = (() => {
     const f = new Date(from);
@@ -103,7 +106,7 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
           </View>
         </Card>
 
-        {mode === 'month' && <MonthGrid from={from} byDay={byDay} sel={sel} onSel={k => setSel(sel === k ? null : k)} t={t} />}
+        {mode === 'month' && <MonthGrid from={from} byDay={byDay} sel={sel} onSel={k => setSel(sel === k ? null : k)} t={t} unitsView={unitsView} />}
         {mode === 'week' && <Bars items={Array.from({ length: 7 }, (_, i) => {
           const k = dayKey(addDays(from, i)); return { key: k, label: t.weekdays[i], v: byDay.get(k)?.pay ?? 0, h: byDay.get(k)?.hours ?? 0 };
         })} sel={sel} onSel={k => setSel(sel === k ? null : k)} cur={cur} />}
@@ -127,7 +130,7 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
             <View key={g.key} style={{ gap: 8 }}>
               <View style={st.dayHead}>
                 <Text style={st.dayT}>{t.weekdays[(d.getDay() + 6) % 7]}, {d.getDate()} {t.monthsGen[d.getMonth()]}</Text>
-                <Text style={[st.dayS, num]}>{fmtDur(dt.hours, t.hoursShort, t.minShort)} · {fmtMoney(dt.pay, cur)}</Text>
+                <Text style={[st.dayS, num]}>{unitsView && dt.units ? `${fmtQty(dt.units)} ${dt.unit}` : fmtDur(dt.hours, t.hoursShort, t.minShort)} · {fmtMoney(dt.pay, cur)}</Text>
               </View>
               {g.items.map(s => (
                 <ShiftRow key={s.id} shift={s} calc={calc.get(s.id)} rate={s.rateId ? rateById.get(s.rateId) : undefined} t={t} cur={cur} onPress={() => onEdit({ shift: s })} />
@@ -152,13 +155,18 @@ const Mini = ({ label, value }: { label: string; value: string }) => (
   </View>
 );
 
-function MonthGrid({ from, byDay, sel, onSel, t }: {
-  from: number; byDay: Map<string, { hours: number; pay: number }>; sel: string | null; onSel: (k: string) => void; t: ReturnType<typeof useT>;
+type DayV = { hours: number; pay: number; units: number; unit: string };
+const fmtQty = (n: number) => (Math.round(n * 100) / 100).toString().replace('.', ',');
+
+function MonthGrid({ from, byDay, sel, onSel, t, unitsView }: {
+  from: number; byDay: Map<string, DayV>; sel: string | null; onSel: (k: string) => void; t: ReturnType<typeof useT>; unitsView: boolean;
 }) {
   const first = new Date(from);
   const offset = (first.getDay() + 6) % 7;
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const max = Math.max(1, ...[...byDay.values()].map(v => v.hours));
+  const showU = (v: DayV) => unitsView && v.units > 0;
+  const max = Math.max(1, ...[...byDay.values()].filter(v => !showU(v)).map(v => v.hours));
+  const maxU = Math.max(1, ...[...byDay.values()].filter(showU).map(v => v.units));
   const today = dayKey(Date.now());
   const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
@@ -172,12 +180,12 @@ function MonthGrid({ from, byDay, sel, onSel, t }: {
             if (!d) return <View key={i} style={st.cell} />;
             const k = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
             const v = byDay.get(k);
-            const a = v ? 0.25 + 0.75 * (v.hours / max) : 0;
+            const a = v ? 0.25 + 0.75 * (showU(v) ? v.units / maxU : v.hours / max) : 0;
             return (
               <Pressable key={i} style={st.cell} onPress={() => { tap(); onSel(k); }}>
                 <View style={[st.cellIn, v && { backgroundColor: `rgba(61,220,151,${a * 0.55})` }, sel === k && { borderColor: C.accent }, k === today && !v && { borderColor: C.dim }]}>
                   <Text style={[st.cellD, v && { color: C.text, fontWeight: '800' }]}>{d}</Text>
-                  {v ? <Text style={[st.cellH, num]}>{(Math.round(v.hours * 10) / 10).toString().replace('.', ',')}</Text> : null}
+                  {v ? <Text style={[st.cellH, num]} numberOfLines={1} adjustsFontSizeToFit>{showU(v) ? `${fmtQty(v.units)}${v.unit.length <= 3 ? ' ' + v.unit : ''}` : (Math.round(v.hours * 10) / 10).toString().replace('.', ',')}</Text> : null}
                 </View>
               </Pressable>
             );
