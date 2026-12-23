@@ -1,3 +1,3 @@
-veltroup veltroup-testads-37
-shiftbook shiftbook-testads-38
-velotrek velotrek-testads-39
+veltroup veltroup-play-40
+shiftbook shiftbook-play-41
+velotrek velotrek-play-42
