@@ -81,8 +81,10 @@ adb shell "cmd notification post -t monobank tagI '🛒 148 uah SILPO Балан
 adb shell "cmd notification post -t monobank tagJ 'Оплата 12500.00 uah NOVA Баланс 100 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagK 'Оплата 12 600,00 uah ROZETKA Баланс 100 uah'"; sleep 2
 money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 16-codes; for s in 148 "500 ₴" "600 ₴"; do has "$s"; done
-A=$(adb shell settings get secure enabled_notification_assistant | tr -d '\r'); echo "assistant: $A" >> "logs/$API-steps.txt"
+A=$(adb shell dumpsys notification | tr -d '\r' | grep -oE '[a-z.]+/[A-Za-z.]*notification\.Assistant' | head -1); [ -n "$A" ] || A=com.google.android.ext.services/android.ext.services.notification.Assistant
+echo "assistant: $A" >> "logs/$API-steps.txt"
 adb shell cmd notification disallow_assistant "$A"; sleep 3
+adb shell dumpsys notification | tr -d '\r' | grep -iE 'assistant' | head -12 > "logs/$API-assistant.txt" || true
 adb shell "cmd notification post -t monobank tagL '🛒 144 uah SILPO4 Баланс 100 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagM 'Оплата 12700.00 uah NOVA Баланс 100 uah'"; sleep 2
 money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 17-codes-off; for s in SILPO4 "700 ₴"; do has "$s"; done
