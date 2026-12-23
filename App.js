@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Text, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import HTML from './webhtml';
 import { readHealth, watchHealth, openHealth } from './health';
 import { startTips, loadPrices, buyTip, SKUS } from './iap';
-import { AdArea, initMonetization } from './monetize';
+import { AdArea, adPause, initMonetization } from './monetize';
 
 // Widgets and alternate icons are optional extras: load them lazily so a failure
 // in either native module can never stop the main screen from showing.
@@ -29,6 +29,11 @@ export default function App() {
   const [err, setErr] = useState('');
   const web = useRef(null);
   const ready = useRef(false);
+  const [theme, setTheme] = useState('dark');
+  // Bumped when the system kills the web process: a fresh WebView is the only way back,
+  // because reload() has no page to load for an inline HTML source.
+  const [webKey, setWebKey] = useState(0);
+  const restart = () => { ready.current = false; setWebKey((k) => k + 1); };
   const sync = useCallback(async () => {
     if (!ready.current) return;
     try {
@@ -55,9 +60,22 @@ export default function App() {
   const call = (fn, v) => web.current?.injectJavaScript(`window.${fn}(${JSON.stringify(v)});true;`);
   useEffect(() => startTips((r) => call('tipResult', r)), []);
   useEffect(() => { initMonetization(); }, []);
+  // Hardware back closes sheets and settings first; the page answers 'exit' on the home screen.
+  useEffect(() => {
+    if (!ANDROID) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!ready.current) return false;
+      web.current?.injectJavaScript("window.hwBack()||window.ReactNativeWebView.postMessage('exit');true;");
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   const onMessage = async (e) => {
     const msg = e.nativeEvent.data;
     if (msg === 'sync') return sync();
+    if (msg === 'pause') return adPause();
+    if (msg === 'exit') { BackHandler.exitApp(); return; }
+    if (msg.startsWith('theme:')) { setTheme(msg.slice(6) === 'light' ? 'light' : 'dark'); return; }
     if (msg.startsWith('err:')) { setErr(msg.slice(4)); return; }
     if (msg.startsWith('w:')) {
       // Summary for the home-screen widgets.
@@ -81,14 +99,16 @@ export default function App() {
       try { await buyTip(msg); } catch (err) { call('tipResult', err.code === 'user-cancelled' ? 'cancel' : 'fail'); }
     }
   };
+  const bg = theme === 'light' ? '#F2F2F7' : '#000';
   return (
-    <Shell style={{ flex: 1, backgroundColor: '#000' }}>
-      <StatusBar style="light" />
+    <Shell style={{ flex: 1, backgroundColor: bg }}>
+      <StatusBar style={theme === 'light' ? 'dark' : 'light'} />
       <WebView
+        key={webKey}
         ref={web}
         source={{ html: HTML, baseUrl: 'https://localhost' }}
         originWhitelist={['*']}
-        style={{ backgroundColor: '#000' }}
+        style={{ backgroundColor: bg }}
         domStorageEnabled
         bounces={false}
         scrollEnabled
@@ -105,7 +125,8 @@ export default function App() {
           return false;
         }}
         injectedJavaScriptBeforeContentLoaded={"window.onerror=function(m,s,l){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage('err:'+m+' @'+l)};true;"}
-        onContentProcessDidTerminate={() => web.current?.reload()}
+        onContentProcessDidTerminate={restart}
+        onRenderProcessGone={restart}
         onError={(e) => setErr('WebView: ' + (e.nativeEvent?.description || 'load error'))}
       />
       <AdArea />

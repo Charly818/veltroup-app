@@ -4,12 +4,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
-  ErrorCode, fetchProducts, finishTransaction, getActiveSubscriptions, initConnection,
+  ErrorCode, fetchProducts, finishTransaction, getActiveSubscriptions, getAvailablePurchases, initConnection,
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, restorePurchases,
 } from 'expo-iap';
 import { useSyncExternalStore } from 'react';
 import { Alert, Platform } from 'react-native';
-import { SUBS } from './ads';
+import { LIFETIME, SUBS } from './ads';
+
+const ANDROID = Platform.OS === 'android';
+const ALL = ANDROID ? [...SUBS, LIFETIME] : SUBS;
 
 const KEY = 'velotrek.adFree';
 
@@ -23,6 +26,7 @@ function setAdFree(v: boolean) {
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAdFree = () => useSyncExternalStore(subscribe, () => adFree);
+export const isAdFree = () => adFree;
 
 /** Кешоване значення з AsyncStorage (щоб не блимати рекламою на старті). */
 export const premiumCached: Promise<boolean> = AsyncStorage.getItem(KEY)
@@ -34,7 +38,7 @@ function showError(message?: string) {
   const now = Date.now();
   if (now - lastErrAt < 1500) return;
   lastErrAt = now;
-  Alert.alert('Не вдалося оформити підписку', message || 'Спробуй ще раз пізніше.');
+  Alert.alert('Не вдалося оформити покупку', message || 'Спробуй ще раз пізніше.');
 }
 const isCancel = (e: unknown) => (e as { code?: string })?.code === ErrorCode.UserCancelled;
 
@@ -42,7 +46,17 @@ const isCancel = (e: unknown) => (e as { code?: string })?.code === ErrorCode.Us
 async function refresh(): Promise<boolean | null> {
   try {
     const subs = await getActiveSubscriptions(SUBS);
-    const active = subs.some(s => s.isActive && SUBS.includes(s.productId));
+    let life = false;
+    if (ANDROID) {
+      const owned = ((await getAvailablePurchases()) ?? []) as any[];
+      const paid = owned.filter(x => ALL.includes(x.productId) && x.purchaseState !== 'pending');
+      // непідтверджену покупку Google скасовує через 3 дні
+      for (const p of paid) {
+        if (p.isAcknowledgedAndroid === false) finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
+      }
+      life = paid.some(x => x.productId === LIFETIME);
+    }
+    const active = life || subs.some(s => s.isActive && SUBS.includes(s.productId));
     setAdFree(active);
     return active;
   } catch {
@@ -63,7 +77,7 @@ export async function initPremium() {
   await premiumCached;
 
   purchaseUpdatedListener(async purchase => {
-    if (!SUBS.includes(purchase.productId)) return;
+    if (!ALL.includes(purchase.productId)) return;
     // «Попросити купити» / очікує підтвердження — ще не оплачено, не завершуємо
     if (purchase.purchaseState === 'pending') return;
     try { await finishTransaction({ purchase, isConsumable: false }); } catch {}
@@ -92,6 +106,12 @@ export async function loadProducts(): Promise<Prices> {
     if (!(await connect())) return {};
     const list = await fetchProducts({ skus: SUBS, type: 'subs' });
     const out: Prices = {};
+    if (ANDROID) {
+      try {
+        const life = await fetchProducts({ skus: [LIFETIME], type: 'in-app' });
+        for (const p of (life ?? []) as any[]) out[p.id] = p.displayPrice;
+      } catch {}
+    }
     for (const p of (list ?? []) as any[]) {
       const offer = (p.subscriptionOffers ?? [])[0];
       if (offer?.offerTokenAndroid) offers[p.id] = offer.offerTokenAndroid;
@@ -106,6 +126,10 @@ export async function loadProducts(): Promise<Prices> {
 export async function buy(sku: string) {
   try {
     if (!(await connect())) { showError('Магазин недоступний.'); return; }
+    if (sku === LIFETIME) {
+      await requestPurchase({ type: 'in-app', request: { google: { skus: [sku] } } } as any);
+      return;
+    }
     const offerToken = offers[sku];
     await requestPurchase({
       type: 'subs',
@@ -121,7 +145,7 @@ export async function restore() {
     if (await connect()) await restorePurchases();
   } catch {}
   const active = await refresh();
-  if (active) Alert.alert('Готово', 'Підписку відновлено, реклами більше не буде.');
-  else if (active === false) Alert.alert('Підписок не знайдено', 'На цьому Apple ID немає активної підписки без реклами.');
+  if (active) Alert.alert('Готово', 'Покупку відновлено, реклами більше не буде.');
+  else if (active === false) Alert.alert('Покупок не знайдено', `У цьому акаунті ${ANDROID ? 'Google' : 'Apple'} немає активної покупки «Без реклами».`);
   else Alert.alert('Магазин недоступний', 'Спробуй пізніше.');
 }

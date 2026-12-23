@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { addDays, calcAll, fmtDur, fmtMoney, hasUnits, parseNum, Shift, uid } from '../model';
+import { adPause } from '../monetize';
 import { deleteShift, upsertShift, useStore, useT } from '../store';
 import { C, num } from '../theme';
 import { Btn, confirm, DateTimeField, Field, Sheet, tap } from './ui';
@@ -66,6 +67,7 @@ export function ShiftEditor({ target, onClose }: { target: EditTarget; onClose: 
     if (draft.breakMin * 60000 >= realEnd - start) { setErr(t.endBeforeStart); return; }
     upsertShift({ ...draft, id: target?.shift?.id ?? uid() });
     onClose();
+    adPause();
   }
 
   return (

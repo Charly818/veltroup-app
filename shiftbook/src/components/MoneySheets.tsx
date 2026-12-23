@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 're
 import { BankNotifs } from '../autoCapture';
 import { convert, curSymbol, homeCode } from '../fx';
 import { T } from '../i18n';
+import { adPause } from '../monetize';
 import { dayKey, fmtMoney, fromKey, parseNum, uid } from '../model';
 import {
   CAT_COLORS, CAT_ICONS, Category, detectSubs, guessCategory, monthlyCost, nextDate, normMerchant, OTHER_EXP, OTHER_INC, Sub, SubPeriod, Txn, TxnKind,
@@ -123,6 +124,7 @@ export function TxnEditor({ target, onClose }: { target: TxnTarget; onClose: () 
     });
     if (showRemember && remember) learnRule(merchant, catId);
     onClose();
+    adPause();
   }
 
   const title = x ? t.editOp : kind === 'exp' ? t.newExpense : t.newIncome;

@@ -8,10 +8,11 @@ import {
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, restorePurchases,
 } from 'expo-iap';
 import { useSyncExternalStore } from 'react';
-import { Alert } from 'react-native';
-import mobileAds, { AdsConsent } from 'react-native-google-mobile-ads';
+import { Alert, AppState } from 'react-native';
+import mobileAds, { AdsConsent, InterstitialAd } from 'react-native-google-mobile-ads';
 import { getT } from '../store';
-import { ALL_SKUS, LIFETIME, SUBS } from './config';
+import { AD_UNIT_VIDEO_ANDROID, ALL_SKUS, LIFETIME, SUBS } from './config';
+import { makeVideoAd } from './videoAd';
 
 export const MONETIZED = true;
 const KEY = 'shiftbook.adFree';
@@ -62,12 +63,22 @@ function connect() {
   return connected;
 }
 
+const videoAd = makeVideoAd({
+  create: () => (AD_UNIT_VIDEO_ANDROID && !state.adFree
+    ? InterstitialAd.createForAdRequest(AD_UNIT_VIDEO_ANDROID, { requestNonPersonalizedAdsOnly: true }) : null),
+  allowed: () => !state.adFree && AppState.currentState === 'active',
+  readLast: () => AsyncStorage.getItem('shiftbook.videoAdAt'),
+  writeLast: v => AsyncStorage.setItem('shiftbook.videoAdAt', v),
+});
+/** Natural pause: a shift or an operation was saved, the timer was finished. */
+export const adPause = () => videoAd.pause();
+
 let adsStarted = false;
 async function initAds() {
   if (adsStarted) return;
   adsStarted = true;
   try { await AdsConsent.gatherConsent(); } catch {}
-  try { await mobileAds().initialize(); set({ adsReady: true }); } catch {}
+  try { await mobileAds().initialize(); set({ adsReady: true }); videoAd.start(); } catch {}
 }
 
 let started = false;

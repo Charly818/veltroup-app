@@ -24,6 +24,7 @@ let activity: LiveActivity<RideActivityProps> | null = null;
 let lastUpdate = 0;
 let lastPaused = false;
 let busy = false;
+let wanted = false;
 let failed = false;
 let retryAt = 0;
 
@@ -55,8 +56,9 @@ function props(s: RideLike): RideActivityProps {
 
 /** Викликається трекером на кожну зміну стану. Нічого не блокує. */
 export function syncLive(s: RideLike, enabled: boolean) {
-  if (Platform.OS !== 'ios' || failed || busy) return;
   const want = enabled && s.status !== 'idle';
+  wanted = want;
+  if (Platform.OS !== 'ios' || failed || busy) return;
   if (!want) {
     retryAt = 0;
     if (activity) void endLive();
@@ -94,6 +96,8 @@ async function startLive(s: RideLike) {
   } finally {
     busy = false;
   }
+  // поїздку завершили, поки активність запускалася
+  if (!wanted) await endLive();
 }
 
 export async function endLive() {

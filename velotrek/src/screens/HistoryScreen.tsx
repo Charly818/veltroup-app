@@ -23,7 +23,6 @@ type Props = {
   active: boolean;
 };
 
-const DAY = 86400000;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 export function HistoryScreen({ rides, settings, onSettings, onOpen, bottomInset, active }: Props) {
@@ -33,24 +32,25 @@ export function HistoryScreen({ rides, settings, onSettings, onOpen, bottomInset
   const [paywall, setPaywall] = useState(false);
   const closePaywall = useCallback(() => setPaywall(false), []);
 
+  const today = startOfDay(Date.now());
   const stats = useMemo(() => {
-    const now = Date.now();
-    const today = startOfDay(now);
     const dow = (new Date(today).getDay() + 6) % 7; // пн = 0
-    const weekStart = today - dow * DAY;
+    // межі днів через setDate: доба при переході на літній/зимовий час триває 23 або 25 годин
+    const day = (i: number) => { const x = new Date(today); x.setDate(x.getDate() - dow + i); return x.getTime(); };
+    const weekStart = day(0);
     const d = new Date(today); d.setDate(1);
     const monthStart = d.getTime();
     const sum = (from: number) => rides.filter(r => r.startedAt >= from).reduce((s, r) => s + r.distance, 0) / 1000;
     const days = Array.from({ length: 7 }, (_, i) => {
-      const from = weekStart + i * DAY;
-      return rides.filter(r => r.startedAt >= from && r.startedAt < from + DAY).reduce((s, r) => s + r.distance, 0) / 1000;
+      const from = day(i), to = day(i + 1);
+      return rides.filter(r => r.startedAt >= from && r.startedAt < to).reduce((s, r) => s + r.distance, 0) / 1000;
     });
     return {
       week: sum(weekStart), month: sum(monthStart), total: sum(0), days, todayIdx: dow,
       longest: Math.max(0, ...rides.map(r => r.distance)) / 1000,
       fastest: Math.max(0, ...rides.map(r => kmh(r.maxSpeed))),
     };
-  }, [rides]);
+  }, [rides, today]);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>

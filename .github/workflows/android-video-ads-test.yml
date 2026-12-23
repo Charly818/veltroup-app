@@ -1,0 +1,49 @@
+name: Android video ads test
+# Runs the test-ads builds named in ci/video-ads-test.txt ("<app> <release tag>" per line) on an emulator.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-0ei07w]
+    paths: ['ci/video-ads-test.txt', 'ci/video-ads-test.sh', '.github/workflows/android-video-ads-test.yml']
+permissions:
+  contents: write
+jobs:
+  ads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [veltroup, shiftbook, velotrek]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the build
+        run: echo "TAG=$(awk '$1=="${{ matrix.app }}"{print $2}' ci/video-ads-test.txt)" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        if: env.TAG != ''
+        with: { distribution: zulu, java-version: 17 }
+      - name: Enable KVM and make a universal APK
+        if: env.TAG != ''
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          curl -sL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+          keytool -genkeypair -keystore dbg.jks -storepass android -keypass android -alias dbg -keyalg RSA -dname CN=dbg -validity 100
+          gh release download "$TAG" --repo ${{ github.repository }} --pattern '*.aab' --output app.aab
+          java -jar bundletool.jar build-apks --bundle=app.aab --output=app.apks --mode=universal --ks=dbg.jks --ks-pass=pass:android --ks-key-alias=dbg --key-pass=pass:android
+          unzip -o -q app.apks universal.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: env.TAG != ''
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash ci/video-ads-test.sh ${{ matrix.app }}
+      - name: Publish screenshots and logs
+        if: always() && env.TAG != ''
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "video-ads-test-${{ github.run_number }}-${{ matrix.app }}" logs/* --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease --title "Video ads test ${{ github.run_number }} ${{ matrix.app }}" --notes "Emulator run of $TAG"

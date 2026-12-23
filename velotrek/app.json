@@ -2,7 +2,7 @@
   "expo": {
     "name": "Velotrek",
     "slug": "velotrek",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -21,10 +21,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0A0B0D",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#070809",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -43,7 +41,9 @@
         {
           "isIosBackgroundLocationEnabled": true,
           "locationWhenInUsePermission": "Velotrek використовує GPS, щоб записувати маршрут, швидкість і дистанцію поїздки.",
-          "locationAlwaysAndWhenInUsePermission": "Дозвольте «Завжди», щоб поїздка записувалася, навіть коли екран заблоковано."
+          "locationAlwaysAndWhenInUsePermission": "Дозвольте «Завжди», щоб поїздка записувалася, навіть коли екран заблоковано.",
+          "isAndroidForegroundServiceEnabled": true,
+          "androidForegroundServiceIcon": "./assets/notification-icon.png"
         }
       ],
       "expo-font",
