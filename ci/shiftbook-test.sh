@@ -17,11 +17,22 @@ PY
 }
 tapt() { local p; p=$(xy "$1" "$2"); if [ -z "$p" ]; then echo "MISSING: $1" | tee -a "logs/$API-steps.txt"; return 1; fi; echo "tap $1 @ $p" >> "logs/$API-steps.txt"; adb shell input tap $p; sleep 2; }
 has() { [ -n "$(xy "$1")" ] && echo "OK: $1" >> "logs/$API-steps.txt" || echo "NOT SHOWN: $1" >> "logs/$API-steps.txt"; }
+hasnt() { [ -z "$(xy "$1")" ] && echo "OK, not there: $1" >> "logs/$API-steps.txt" || echo "WRONG, shown: $1" >> "logs/$API-steps.txt"; }
+
+# full-screen video ad after a pause: wait for its close button, then go back to the app
+closead() {
+  for _ in 1 2 3 4 5 6 7 8; do
+    adb shell dumpsys activity activities | grep ResumedActivity | grep -q AdActivity || return 0
+    echo "video ad on screen" >> "logs/$API-steps.txt"; sleep 5; adb shell input keyevent KEYCODE_BACK; sleep 2
+  done
+}
 
 adb install -r universal.apk
+adb shell settings put global hide_error_dialogs 1
+adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 540 1900 540 500 300; sleep 4; shot 00-launcher
 adb shell cmd notification allow_listener $P/com.ch4r1y.banknotifs.BankNotificationService
 adb logcat -c
-adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 1; shot 00-splash; shot 00-splash2
 sleep 30
 echo "pid after launch: $(adb shell pidof $P || echo DEAD)" | tee "logs/$API-steps.txt"
 shot 01-welcome
@@ -30,7 +41,7 @@ tapt "Add today"; shot 03-editor
 tapt "Note"; adb shell input tap $(xy "Note" | awk '{print $1, $2+60}'); sleep 3; shot 04-note-keyboard
 adb shell input text "keyboardtest"; sleep 1; shot 05-note-typed
 adb shell input keyevent KEYCODE_BACK; sleep 1
-tapt "Save"; shot 06-saved
+tapt "Save"; sleep 3; closead; shot 06-saved
 tapt "Log"; shot 07-log
 tapt "Money"; shot 08-money
 tapt "Auto-capture"; shot 09-auto
@@ -42,9 +53,16 @@ adb shell "cmd notification post -t Bank tagA 'Paid £12.40 at Tesco'"; sleep 2
 adb shell "cmd notification post -t Bank tagB 'Spent \$1,234.50 at Amazon'"; sleep 2
 adb shell "cmd notification post -t Bank tagC '12:30 paid 150 uah Silpo'"; sleep 2
 adb shell "cmd notification post -t Bank tagD 'Buy now, pay later: \$354'"; sleep 2
-adb shell "cmd notification post -t MAGAZYN tagE 'Visa *1218 334,55 uah'"; sleep 3
+adb shell "cmd notification post -t MAGAZYN tagE 'Visa *1218 334,55 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagG '🛒 149 uah SILPO2 Баланс 100 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagH '🛒 151 uah'"; sleep 2
+# a chat message, posted three times like Telegram does: must not become an expense
+for i in 1 2 3; do adb shell "cmd notification post -S messaging --conversation Chat --message 'Anna:paid 45,1$i uah' -t Chat tagF$i x"; sleep 1; done; sleep 2
+echo "chat notifications on screen: $(adb shell dumpsys notification --noredact | grep -cE 'NotificationRecord.*tag=tagF')" >> "logs/$API-steps.txt"
 adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 8; shot 11-after-notifs
 tapt "Transactions" 1; shot 12-ops
+for s in Tesco Amazon Silpo MAGAZYN 334,55 SILPO2 monobank; do has "$s"; done
+for s in 45,1 354 "218 334" Anna; do hasnt "$s"; done
 tapt "Settings"; shot 13-settings
 adb shell input swipe 540 1500 540 300 300; sleep 2; adb shell input swipe 540 1500 540 300 300; sleep 2; shot 14-settings2
 g=$(xy "0 = off"); [ -n "$g" ] && adb shell input tap 850 $(echo $g | awk '{print $2}'); sleep 3; shot 14b-goal-keyboard
