@@ -14,7 +14,7 @@ export const AD_UNIT_BANNER_IOS = __DEV__ ? TestIds.ADAPTIVE_BANNER : 'ca-app-pu
 export const AD_UNIT_BANNER_ANDROID = __DEV__ ? TestIds.ADAPTIVE_BANNER : 'ca-app-pub-3354814507685952/8354412288';
 // Повноекранне відео без винагороди, лише Android. Тестові збірки (EXPO_PUBLIC_TEST_ADS=1) беруть тестовий блок Google; порожньо = вимкнено.
 const TEST_ADS = __DEV__ || process.env.EXPO_PUBLIC_TEST_ADS === '1';
-const AD_UNIT_VIDEO_ANDROID = TEST_ADS ? TestIds.INTERSTITIAL_VIDEO : '';
+const AD_UNIT_VIDEO_ANDROID = TEST_ADS ? TestIds.INTERSTITIAL_VIDEO : 'ca-app-pub-3354814507685952/4223798840';
 
 // Ідентифікатори підписок (App Store Connect / Google Play Console).
 export const SUB_MONTHLY = 'com.ch4r1y.velotrek.noads.monthly';

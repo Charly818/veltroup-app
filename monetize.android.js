@@ -14,7 +14,7 @@ export const MONETIZED = true;
 const AD_UNIT = __DEV__ ? 'ca-app-pub-3940256099942544/9214589741' : 'ca-app-pub-3354814507685952/5760038534';
 // Full-screen video ad, no reward. Test builds (EXPO_PUBLIC_TEST_ADS=1) use Google's test unit; empty = off.
 const TEST_ADS = __DEV__ || process.env.EXPO_PUBLIC_TEST_ADS === '1';
-const VIDEO_UNIT = TEST_ADS ? TestIds.INTERSTITIAL_VIDEO : '';
+const VIDEO_UNIT = TEST_ADS ? TestIds.INTERSTITIAL_VIDEO : 'ca-app-pub-3354814507685952/4662782544';
 const SUB_MONTHLY = 'com.veltroup.tracker.noads.monthly';
 const SUB_YEARLY = 'com.veltroup.tracker.noads.yearly';
 const SUBS = [SUB_MONTHLY, SUB_YEARLY];
