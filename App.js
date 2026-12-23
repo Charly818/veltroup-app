@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview';
 import HTML from './webhtml';
 import { readHealth, watchHealth, openHealth } from './health';
 import { startTips, loadPrices, buyTip, SKUS } from './iap';
-import { AdArea, initMonetization } from './monetize';
+import { AdArea, adPause, initMonetization } from './monetize';
 
 // Widgets and alternate icons are optional extras: load them lazily so a failure
 // in either native module can never stop the main screen from showing.
@@ -73,6 +73,7 @@ export default function App() {
   const onMessage = async (e) => {
     const msg = e.nativeEvent.data;
     if (msg === 'sync') return sync();
+    if (msg === 'pause') return adPause();
     if (msg === 'exit') { BackHandler.exitApp(); return; }
     if (msg.startsWith('theme:')) { setTheme(msg.slice(6) === 'light' ? 'light' : 'dark'); return; }
     if (msg.startsWith('err:')) { setErr(msg.slice(4)); return; }

@@ -5,9 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { initAds } from './src/ads';
+import { adPause, initAds } from './src/ads';
 import { kmh, Ride, RideSummary } from './src/geo';
-import { initPremium, premiumCached } from './src/premium';
+import { initPremium, isAdFree, premiumCached } from './src/premium';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { RideDetail } from './src/screens/RideDetail';
 import { RideScreen } from './src/screens/RideScreen';
@@ -15,7 +15,7 @@ import {
   DEFAULT_SETTINGS, listRides, loadSettings, migrateRides, onRidesChanged, saveRide, saveSettings, Settings,
 } from './src/storage';
 import { C } from './src/theme';
-import { clearActive, setTrackerSettings, useRide } from './src/tracker';
+import { clearActive, isRecording, setTrackerSettings, useRide } from './src/tracker';
 
 type Tab = 'ride' | 'history';
 const TAB_H = 64;
@@ -50,7 +50,7 @@ function Main() {
   // підписка «без реклами» і реклама — після першого рендера, нічого не блокують
   useEffect(() => {
     initPremium();
-    premiumCached.then(adFree => { if (!adFree) initAds(); });
+    premiumCached.then(adFree => { if (!adFree) initAds(() => !isAdFree() && !isRecording()); });
   }, []);
 
   const updateSettings = (s: Settings) => { setSettings(s); setTrackerSettings(s); saveSettings(s); };
@@ -127,7 +127,7 @@ function Main() {
         <TabBar tab={tab} onChange={setTab} />
       </Animated.View>
 
-      <RideDetail id={openId} badges={badges} mapTheme={settings.mapTheme} onClose={() => { setOpenId(null); setBadges([]); }} />
+      <RideDetail id={openId} badges={badges} mapTheme={settings.mapTheme} onClose={() => { setOpenId(null); setBadges([]); adPause(); }} />
     </View>
   );
 }

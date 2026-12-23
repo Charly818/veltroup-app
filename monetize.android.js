@@ -5,12 +5,16 @@ import {
   purchaseErrorListener, purchaseUpdatedListener, requestPurchase, restorePurchases,
 } from 'expo-iap';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import mobileAds, { AdsConsent, BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
+import { ActivityIndicator, Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import mobileAds, { AdsConsent, BannerAd, BannerAdSize, InterstitialAd, TestIds } from 'react-native-google-mobile-ads';
+import { makeVideoAd } from './videoAd';
 
 export const MONETIZED = true;
 // AdMob pub-3354814507685952, app "VeltroUp Android", unit "Banner Android". Google test unit in dev builds.
 const AD_UNIT = __DEV__ ? 'ca-app-pub-3940256099942544/9214589741' : 'ca-app-pub-3354814507685952/5760038534';
+// Full-screen video ad, no reward. Test builds (EXPO_PUBLIC_TEST_ADS=1) use Google's test unit; empty = off.
+const TEST_ADS = __DEV__ || process.env.EXPO_PUBLIC_TEST_ADS === '1';
+const VIDEO_UNIT = TEST_ADS ? TestIds.INTERSTITIAL_VIDEO : '';
 const SUB_MONTHLY = 'com.veltroup.tracker.noads.monthly';
 const SUB_YEARLY = 'com.veltroup.tracker.noads.yearly';
 const SUBS = [SUB_MONTHLY, SUB_YEARLY];
@@ -73,12 +77,20 @@ async function refresh() {
     return true;
   } catch { return false; }
 }
+const videoAd = makeVideoAd({
+  create: () => (VIDEO_UNIT && !state.adFree ? InterstitialAd.createForAdRequest(VIDEO_UNIT, { requestNonPersonalizedAdsOnly: true }) : null),
+  allowed: () => !state.adFree && AppState.currentState === 'active',
+  readLast: () => AsyncStorage.getItem('veltroup.videoAdAt'),
+  writeLast: (v) => AsyncStorage.setItem('veltroup.videoAdAt', v),
+});
+/** The page reports a natural pause (weight or record saved, day card closed). */
+export const adPause = () => videoAd.pause();
 let adsStarted = false;
 async function initAds() {
   if (adsStarted) return;
   adsStarted = true;
   try { await AdsConsent.gatherConsent(); } catch {}
-  try { await mobileAds().initialize(); set({ adsReady: true }); } catch {}
+  try { await mobileAds().initialize(); set({ adsReady: true }); videoAd.start(); } catch {}
 }
 let started = false;
 export async function initMonetization() {

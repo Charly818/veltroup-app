@@ -8,6 +8,7 @@ import { Btn, Card, Field, FormScroll, Label, Segmented, tap } from '../componen
 import {
   addDays, addMonths, calcAll, currentAmount, currentUnitPrice, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, totals, uid,
 } from '../model';
+import { adPause } from '../monetize';
 import { setState, upsertRate, useStore, useT } from '../store';
 import { C, num, RATE_COLORS } from '../theme';
 import { T } from '../i18n';
@@ -73,6 +74,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
       const sh = { id: uid(), start: a.start, end, breakMin: Math.round(breakMs / 60000), rateId: a.rateId, note: a.note, extra: 0 };
       return { active: null, shifts: [sh, ...s.shifts] };
     });
+    adPause();
   }
 
   const goalPct = settings.goal > 0 ? Math.min(1, tMonth.pay / settings.goal) : 0;

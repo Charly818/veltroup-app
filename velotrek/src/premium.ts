@@ -26,6 +26,7 @@ function setAdFree(v: boolean) {
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAdFree = () => useSyncExternalStore(subscribe, () => adFree);
+export const isAdFree = () => adFree;
 
 /** Кешоване значення з AsyncStorage (щоб не блимати рекламою на старті). */
 export const premiumCached: Promise<boolean> = AsyncStorage.getItem(KEY)

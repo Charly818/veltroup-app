@@ -75,6 +75,8 @@ function notify() {
   try { syncLive(state, settings.liveActivity); } catch {}
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Триває або на паузі: тоді ніякої повноекранної реклами. */
+export const isRecording = () => state.status !== 'idle';
 export const useRide = () => useSyncExternalStore(subscribe, () => state);
 export const onSplit = (fn: (s: Split, n: number) => void) => {
   splitListeners.add(fn);
