@@ -41,7 +41,8 @@ tapt "Add today"; shot 03-editor
 tapt "Note"; adb shell input tap $(xy "Note" | awk '{print $1, $2+60}'); sleep 3; shot 04-note-keyboard
 adb shell input text "keyboardtest"; sleep 1; shot 05-note-typed
 adb shell input keyevent KEYCODE_BACK; sleep 1
-tapt "Save"; sleep 3; closead; shot 06-saved
+tapt "Save"; sleep 3; closead
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 3; shot 06-saved # the Back key may have left the app
 tapt "Log"; shot 07-log
 tapt "Money"; shot 08-money
 tapt "Auto-capture"; shot 09-auto
@@ -55,13 +56,16 @@ adb shell "cmd notification post -t Bank tagC '12:30 paid 150 uah Silpo'"; sleep
 adb shell "cmd notification post -t Bank tagD 'Buy now, pay later: \$354'"; sleep 2
 adb shell "cmd notification post -t MAGAZYN tagE 'Visa *1218 334,55 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagG '🛒 149 uah SILPO2 Баланс 100 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagG2 '🛒 147 uah FORA Balance 100 uah'"; sleep 2
+adb shell "cmd notification post -t monobank tagG3 '🛒 146 uah NOVUS баланс 100 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagH '🛒 151 uah'"; sleep 2
 # a chat message, posted three times like Telegram does: must not become an expense
 for i in 1 2 3; do adb shell "cmd notification post -S messaging --conversation Chat --message 'Anna:paid 45,1$i uah' -t Chat tagF$i x"; sleep 1; done; sleep 2
 echo "chat notifications on screen: $(adb shell dumpsys notification --noredact | grep -cE 'NotificationRecord.*tag=tagF')" >> "logs/$API-steps.txt"
+adb shell dumpsys notification --noredact | grep -aE 'android\.(title|text|template)=' | sort | uniq -c > "logs/$API-posted.txt"
 adb shell am start -W -a android.intent.action.VIEW -d shiftbook://money $P >/dev/null; sleep 8; shot 11-after-notifs
-tapt "Transactions" 1; shot 12-ops
-for s in Tesco Amazon Silpo MAGAZYN 334,55 SILPO2 monobank; do has "$s"; done
+tapt "Transactions" 2; shot 12-ops; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 12b-ops
+for s in Tesco Amazon Silpo MAGAZYN 334,55 SILPO2 FORA NOVUS monobank; do has "$s"; done
 for s in 45,1 354 "218 334" Anna; do hasnt "$s"; done
 tapt "Settings"; shot 13-settings
 adb shell input swipe 540 1500 540 300 300; sleep 2; adb shell input swipe 540 1500 540 300 300; sleep 2; shot 14-settings2
