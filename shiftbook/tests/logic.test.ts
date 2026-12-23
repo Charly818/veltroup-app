@@ -50,11 +50,16 @@ const REAL: [string, string, number, string][] = [
   // a real charge next to the same words an advert uses
   ['monobank', 'Оплата частинами −354 ₴ Rozetka', 354, 'Rozetka'], ['monobank', 'Оплата частинами Rozetka 354 ₴. Наступний платіж 23.01', 354, 'Rozetka'], ['monobank', 'Оплата 149 ₴ SILPO. Отримайте кешбек', 149, 'SILPO'], ['АТБ', '−149 ₴. Отримайте кешбек у грудні', 149, 'АТБ'], ['monobank', '−149₴ Сільпо. Кредитний ліміт 5 000 ₴', 149, 'Сільпо'],
   ['Revolut', 'You spent €12.40 at Netflix', 12.4, 'Netflix'], ['Netflix', 'Paid €12.40 with card ending 1218', 12.4, 'Netflix'], ['Wise', 'You sent 50 EUR to Ivan', 50, 'Ivan'], ['mBank', 'Zakup 45,13 zł BIEDRONKA. Karta *1218', 45.13, 'BIEDRONKA'],
+  // the title is only a word for the operation, the shop is in the text; "New Balance" is a shop
+  ['Рахунок оплачено', '334,55 ₴ · MAGAZYN', 334.55, 'MAGAZYN'], ['Щомісячний платіж за частинами', '354 ₴ списано. Rozetka', 354, 'Rozetka'], ['Кредит погашено', '500 ₴', 500, 'Кредит погашено'], ['Приват24', '-1 218,00 UAH Rozetka. Бал. 334,55 UAH', 1218, 'Rozetka'],
+  ['👟 −3 499.00₴', 'New Balance\nБаланс 1 020.45₴', 3499, 'New Balance'], ['📱 Поповнення мобільного', '−100.00₴', 100, 'Поповнення мобільного'], ['Megogo', 'Оплата 149 ₴ за місяць', 149, 'Megogo'], ['monobank', 'Списано 354 ₴. Rozetka. Залишилось 2 платежі', 354, 'Rozetka'],
 ];
 const NOT_PAID: [string, string][] = [
   ['monobank', 'Оплачуйте товар частинами від 354 ₴ на місяць'], ['Оплачуйте товар частинами', '354 ₴ × 3 платежі'], ['Оплачуйте товар частинами', '−354 ₴ щомісяця'], ['monobank', 'Розбий покупку на частини: 354 ₴ на місяць'], ['monobank', 'Оплата частинами від 354 ₴. Оформіть зараз'],
   ['ПриватБанк', 'Знижка до 500 ₴ на все'], ['ПриватБанк', 'Отримайте 100 ₴ на картку *1218'], ['monobank', 'Запроси друга й отримай 50 ₴'], ['monobank', 'Вам доступний кредит 50 000 ₴'], ['monobank', 'Ваш ліміт збільшено до 50 000 ₴'], ['Revolut', 'Buy now, pay later: $50'], ['Revolut', 'Invite friends and get $10'],
   ['monobank', 'Наступний платіж 354 ₴ буде списано 25.12'], ['monobank', '340 ₴ буде списано завтра з картки *1218'], ['monobank', 'Іван просить 500 ₴'], ['Приват24', 'Рахунок до сплати 450 грн'], ['Revolut', 'Upcoming payment: €9.99 Spotify'], ['monobank', 'Баланс 1 000 ₴'],
+  // reports, goals, limits
+  ['Виписка за листопад', 'Витрати 12 500 ₴, надходження 20 000 ₴'], ['Ви витратили 12 450 ₴', 'у листопаді'], ['You spent €340 this week', ''], ['Ваш кешбек за місяць', '120,50 ₴'], ['Збір на дрони', 'Долучайтесь: ціль 50 000 ₴'], ['Банка «Відпустка»', 'Накопичено 5 000 ₴ з 10 000 ₴'], ['monobank', 'Новий кредитний ліміт — 50 000 ₴'], ['monobank', 'Кредит 50 000 ₴ вже чекає'],
 ];
 test('real payments: sum and shop', () => {
   for (const [a, b, sum, shop] of REAL) {

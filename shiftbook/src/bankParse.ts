@@ -19,9 +19,9 @@ const LET = 'a-zа-яіїєґłśćźżóęąń';
 const word = (list: string, flags = 'i') => new RegExp(`(?<![${LET}])(?:${list})(?![${LET}])`, flags);
 const SKIP_RE = new RegExp(`(?<![${LET}])(код|code|otp|пароль|password|вхід|login|ставка)(?![${LET}])|парол|verification|підтвердж|депозит(у|і)? нараховано`, 'i');
 const CASHBACK_RE = /(кешбек|cashback)/i;
-const BALANCE_RE = /(баланс|залишок|доступно|ліміт|balance|available|limit|bal\.?|бал\.?|кешбек|cashback)\s*:?\s*$/i;
-const INCOME_RE = /(зарахуван|зараховано|поповнен|надходжен|отримано|отримали|переказ від|від:|повернен|refund|received|credited|incoming|top.?up|deposit)/i;
-const NOISE_RE = /^(оплата частинами|покупка частинами|you (?:sent|spent|paid|received)|зараховано|зарахування|надходження|поповнення|списано|сплачено|zakup|płatność|transakcja|przelew|оплата|покупка|списання|платіж|переказ|payment|purchase|card|картка|карта|debit|spent|витрата|ви сплатили|оплачено|успішна оплата|transaction)(?=[\s:]|$)[:\s]*/i;
+const BALANCE_RE = /(баланс|залишок|доступно|ліміт[а-яії]*|(?<!new )balance|available|limit|bal\.?|бал\.?|кешбек|cashback)\s*[:—]?\s*$/i;
+const INCOME_RE = /(зарахуван|зараховано|нарахован|поповнен(?!ня мобільного)|надходжен|отримано|отримали|переказ від|від:|повернен|refund|received|credited|incoming|top.?up|deposit)/i;
+const NOISE_RE = /^(оплата частинами|покупка частинами|you (?:sent|spent|paid|received)|зараховано|зарахування|надходження|поповнення(?! мобільного)|списано|сплачено|zakup|płatność|transakcja|przelew|оплата|покупка|списання|платіж|переказ|payment|purchase|card|картка|карта|debit|spent|витрата|ви сплатили|оплачено|успішна оплата|transaction)(?=[\s:.,]|$)[\s:.,]*/i;
 
 // ---- what is not a payment ----
 /** Messengers, social networks, mail and browsers: a sum in a chat is never a payment. Same list in BankNotificationService.kt. */
@@ -32,25 +32,36 @@ const BANK_APP_RE = /bank|wallet|pay|finans|finance|credit/i;
 const AD_WORDS = `${PAY_IN_PARTS}|замовляй(?:те)?|оформ(?:и|іть|люйте|ляйте)|отрим(?:уй|ай)(?:те)?|скористай(?:ся|тес[ья])|користуй(?:ся|тес[ья])|спробуй(?:те)?|обирай(?:те)?|обер(?:и|іть)|дізнай(?:ся|тес[ья])|відкри(?:й|йте)|запро(?:си|сіть|шуй|шуйте)|вигр(?:ай|айте|авай|авайте)|заощаджуй(?:те)?|економ(?:те)?|повертай(?:те)?|поповни|поповніть|сплатіть|оплатіть|zapłać|skorzystaj|odbierz|zyskaj|sprawdź|pay in \\d+|pay later|buy now|shop now|apply now|learn more`;
 const AD_RE = word(AD_WORDS);
 const PARTS_AD_RE = word(`(?:${PAY_IN_PARTS})(?![${LET}])[^\\n.]*(?:частинами|частин[иу]|розстрочк[уи]|raty|ratach|instal\\w+)`);
-const OFFER_RE = word('акці[яїю]|знижк[аиуо]|знижкою|промокод|розіграш|пропозиці[яїю]|розстрочк[аиу]|вигідно|бонус(?:и|ів|ами)?|доступний кредит|доступна позика|схвалено|promo|discount|special offer|rabat|promocja');
+const OFFER_RE = word('кредит|кредитка|позик[аиу]|готівка|акці[яїю]|знижк[аиуо]|знижкою|промокод|розіграш|пропозиці[яїю]|розстрочк[аиу]|вигідно|бонус(?:и|ів|ами)?|доступний кредит|доступна позика|схвалено|promo|discount|special offer|rabat|promocja');
 /** Asked for or planned, but not charged yet. */
 const NOT_YET_RE = word('наступн(?:ий|а|е) (?:платіж|оплата|списання)|нагаду(?:ємо|вання|ю)|заплановано|буде (?:списано|стягнуто|знято)|спишемо|спишеться|до (?:сплати|оплати)|рахунок (?:на|до) (?:оплату|сплати)|очіку(?:є|ється|ємо)(?: на)? оплат[иу]|оплата при отриманні|післяплата|просить|запит на|upcoming|will be (?:charged|debited)|reminder|payment (?:is )?due|due (?:on|date|by)|requests|requested|zostanie (?:pobran[aey]|obciążon[aey])|przypomnienie|do zapłaty');
+/** Statements and summaries: a total for a period, not one payment. */
+const REPORT_RE = word('виписка|звіт|підсумки|ви витратили|(?:ваші )?витрати(?: за| у| в)?|кешбек[а-я]* за|statement|summary|report');
+const SPENT_RE = /витрат|spent|spending/i;
+const PERIOD_RE = /^[^\n.]*?\s(?:(?:за|цього|минулого) (?:тиждень|тижня|місяць|місяця|рік|року)|(?:this|last) (?:week|month|year)|so far)(?![a-zа-яіїє])/i;
+/** A savings goal or a jar: "накопичено 5 000 ₴ з 10 000 ₴". */
+const GOAL_RE = word('ціль|цілі|накопичено|зібрано|(?:за)?лишилос[ья]|долуч(?:айся|айтес[ья]|итис[ья])|goal|saved|raised');
 /** Words a receipt uses for money that has already moved. */
-const CHARGE_RE = word('оплата|оплату|оплачено|оплатили|сплачено|сплатили|покупка|покупку|купівля|списано|списання|списали|платіж|транзакці[яюї]|операці[яюї]|зняття|знято|переказ|переказано|переказали|зараховано|зарахування|надходження|поповнення|поповнено|повернення|повернено|погашення|витрата|комісі[яю]|payment|purchase|paid|spent|charged|debit|debited|transaction|withdrawal|withdrawn|refund|refunded|received|sent|transfer|płatność|zapłacono|zakup|transakcja|obciążenie|przelew|wypłata');
+const CHARGE_WORDS = 'оплата|оплату|оплачено|оплатили|сплачено|сплатили|покупка|покупку|купівля|списано|списання|списали|платіж|транзакці[яюї]|операці[яюї]|зняття|знято|переказ|переказано|переказали|зараховано|зарахування|надходження|поповнення|поповнено|повернення|повернено|погашення|погашено|витрата|комісі[яю]|payment|purchase|paid|spent|charged|debit|debited|transaction|withdrawal|withdrawn|refund|refunded|received|sent|transfer|płatność|zapłacono|zakup|transakcja|obciążenie|przelew|wypłata';
+const CHARGE_RE = word(CHARGE_WORDS);
+const DONE_RE = word('оплачено|сплачено|списано|знято|переказано|погашено|зараховано|paid|spent|charged|debited|withdrawn|refunded|received|zapłacono');
 /** "up to 500 ₴", "from 354 ₴", "get $10": an offer, not a sum that was charged */
 const UP_TO_RE = /(?:^|\s)(?:від|до|from|up to|od|do|get|earn|win|save|(?:по)?даруємо|нарахуємо|повернемо)\s*$/i;
 const PER_MONTH_RE = /^\s*(?:на місяць|в місяць|щомісяця|\/\s?міс|per month|a month|\/\s?mo\b|×|[xх]\s?\d)/i;
 /** A balance or "1218 334,55 ₴" (card digits before the sum) only appears in a real statement of the account. */
-const ACCOUNT_RE = new RegExp(`(?<![${LET}])(?:баланс|залишок|бал\\.|balance|saldo)(?![${LET}])|(?<![\\d.])\\d{4}\\s+\\d[\\d \\u00a0\\u202f.,]*${CUR}`, 'i');
+const ACCOUNT_RE = new RegExp(`(?<![${LET}])(?:баланс|залишок|бал\\.|(?<!new )balance|saldo)(?![${LET}])|(?<![\\d.])\\d{4}\\s+\\d[\\d \\u00a0\\u202f.,]*${CUR}`, 'i');
 
 /** cur: ISO code when the text names a currency ("$10.80" → USD), else undefined = app currency */
 export type Parsed = { amount: number; kind: 'exp' | 'inc'; merchant: string; cur?: string; origAmount?: number; origCur?: string } | null;
 
-const CUT_RE = new RegExp(`(?:баланс|залишок|доступно|доступний ліміт|кредитний ліміт|balance|available|limit(?!ed)|кешбек|cashback)[^\\n]*|(?<![${LET}])(?:${AD_WORDS})(?![${LET}])[^\\n]*`, 'i');
+const CUT_RE = new RegExp(`(?:баланс|залишок|доступно|доступний ліміт|кредитний ліміт|(?<!new )balance|available|limit(?!ed)|кешбек|cashback)[^\\n]*|(?<![${LET}])(?:бал\\.|(?:за)?лишилос[ья])[^\\n]*|(?<![${LET}])(?:${AD_WORDS})(?![${LET}])[^\\n]*`, 'i');
 const CARD_WORDS_RE = /(^|\s)(карткою|картою|картка|картки|картку|карта|карти|карту|card|karta|kartą|karty)(\s+(visa|master ?card|maestro|debit|credit|приватбанку?|monobank|ending( in)?( \d{4})?))*(?=[\s:,.]|$)/gi;
 const BANK = 'monobank|mono|privat ?24|приват ?24|privatbank|приватбанк|пумб|pumb|sense|sense bank|a-?bank|а-?банк|ощадбанк|oschadbank|raiffeisen|райффайзен|google wallet|google pay|wallet|revolut|wise|paypal|mbank|iko|pko|ing|santander|millennium|pekao|alior';
 const GENERIC_RE = new RegExp(`^(?:${BANK}|bank|банк|з|із|from|a|your|you|paid|to|на|до|по|в|у|частинами|visa|master ?card)$`, 'i');
 const BANK_RE = new RegExp(`^(?:${BANK})$`, 'i');
+// a title such as "Рахунок оплачено" or "Payment received" is only used when there is nothing better
+const RECEIPT_WORD_RE = new RegExp(`^(?:${CHARGE_WORDS}|${BANK}|рахунок|рахунку|успішн[аоий]+|пройш[лоа]+|виконан[оа]|здійснен[оа]|щомісячн[аий]+|частинами|нов[аий]+|ваш[аіе]?|за|із?|з|картк[аиуою]+|картою|кредиту|you|your|successful|successfully|completed|approved|new|with|from|card|account|monthly|was|added|to)$`, 'i');
+const onlyReceiptWords = (l: string) => l.split(/[\s:,.!]+/).filter(Boolean).every(w => RECEIPT_WORD_RE.test(w));
 const APP_NAMES: Record<string, string> = {
   'com.ftband.mono': 'monobank', 'ua.privatbank.ap24': 'ПриватБанк', 'ua.privatbank.p24': 'ПриватБанк', 'com.fuib.android.spot.online': 'ПУМБ',
   'com.google.android.apps.walletnfcrel': 'Google Wallet', 'com.revolut.revolut': 'Revolut', 'com.wise.android': 'Wise', 'com.transferwise.android': 'Wise',
@@ -111,12 +122,13 @@ export function isPaymentNotice(title: string, text: string, app = '', known = t
   if (!found) return false;
   const head = full.slice(0, found.index), sum = full.slice(found.index, found.index + found.len), tail = full.slice(found.index + found.len);
   // an advert opens with the invitation, a receipt with the sum or a word for a charge
-  if (PARTS_AD_RE.test(head) || NOT_YET_RE.test(head)) return false;
+  if (PARTS_AD_RE.test(head) || NOT_YET_RE.test(head) || REPORT_RE.test(head) || (SPENT_RE.test(head) && PERIOD_RE.test(tail))) return false;
   // "−149 ₴", "₴-149" is a charge; the dash in "10-50 ₴" or "from the bank - 149 ₴" is not a minus
   const dash = /[−–-]/.test(found.sign), range = dash && /\d$/.test(head);
   if (dash && !range && (!/^[−–-]\s/.test(sum) || !/\S[^\S\n]*$/.test(head))) return true;
+  if (GOAL_RE.test(head) || CASHBACK_RE.test(head)) return false;
   const offer = range || UP_TO_RE.test(head) || PER_MONTH_RE.test(tail), ad = AD_RE.test(head);
-  if (!offer && !ad && CHARGE_RE.test(head) && !OFFER_RE.test(head)) return true;
+  if (!offer && !ad && (DONE_RE.test(head) || (CHARGE_RE.test(head) && !OFFER_RE.test(head)))) return true;
   if (ad || NOT_YET_RE.test(tail)) return false;
   if (ACCOUNT_RE.test(full) || HAS_MASK_RE.test(`${title}\n${text}`)) return true;
   if (offer || AD_RE.test(tail) || OFFER_RE.test(full)) return false;
@@ -148,10 +160,11 @@ export function parseBankNotification(title: string, text: string): Parsed {
       // "Оплата карткою Visa СІЛЬПО": only the card words go, the shop after them stays
       .replace(CARD_WORDS_RE, ' ')
       .replace(/(на )?сум[уаи](?![а-яіїєґ]):?|\bamount:?/gi, ' ').replace(/^\s+/, '').replace(NOISE_RE, '').replace(/^(в|у|at|in|до|to|from|від)\s+/i, '')
-      .replace(/^[\s:,.()\-–—]+|[\s:,.()\-–—]+$/g, '').replace(/\s+/g, ' '))
+      .replace(/^[\s:,.()\-–—]+|[\s:,.()\-–—]+$/g, '').replace(/\s+sent you$/i, '').replace(/\s+/g, ' '))
     .filter(l => l.length >= 2 && !/^\d+([.,]\d+)?$/.test(l) && !/^\d{1,2}[:.]\d{2}/.test(l));
   // "spent 12 € at Netflix", "Від: Іван" win over the notification title
   const named = rest.join('\n').match(/(?:\bat|\sв|\sу|від:?|from:?)\s+([^\n,;]+?)(?:[.,;]\s|\n|$)/i)?.[1]?.replace(CARD_WORDS_RE, ' ').trim();
-  const merchant = ([named, ...cleaned].find(l => l && l.length >= 2 && !GENERIC_RE.test(l)) ?? '').replace(/[\s:,.]+$/, '').slice(0, 60);
+  const names = [named && /^[а-яіїєґ]/.test(named) ? '' : named, ...cleaned].filter((l): l is string => !!l && l.length >= 2 && !GENERIC_RE.test(l));
+  const merchant = (names.find(l => !onlyReceiptWords(l)) ?? names[0] ?? '').replace(/[\s:,.]+$/, '').slice(0, 60);
   return { amount: found.amount, kind, merchant, cur: found.cur, ...orig };
 }
