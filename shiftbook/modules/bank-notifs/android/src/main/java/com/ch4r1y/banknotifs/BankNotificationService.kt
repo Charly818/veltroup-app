@@ -2,6 +2,7 @@ package com.ch4r1y.banknotifs
 
 import android.app.Notification
 import android.content.Context
+import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -18,9 +19,10 @@ class BankNotificationService : NotificationListenerService() {
     try {
       val pkg = sbn.packageName ?: return
       if (pkg == packageName) return
+      val n = sbn.notification ?: return
+      val ex = n.extras ?: return
       val known = BankNotifsStore.knownApp(pkg)
-      if (!known && CHAT.containsMatchIn(pkg)) return
-      val ex = sbn.notification?.extras ?: return
+      if (n.category == Notification.CATEGORY_PROMO || (!known && isChat(pkg, n))) return
       val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
       val text = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         ?: ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
@@ -39,9 +41,18 @@ class BankNotificationService : NotificationListenerService() {
     }
   }
 
+  /** Messengers, mail and social apps. A bank's text message is a chat too, so the phone's own SMS app stays. */
+  private fun isChat(pkg: String, n: Notification): Boolean {
+    if (CHAT.containsMatchIn(pkg)) return true
+    val sms = try { Telephony.Sms.getDefaultSmsPackage(this) } catch (_: Throwable) { null }
+    if (pkg == sms) return false
+    return n.category == Notification.CATEGORY_EMAIL || n.category == Notification.CATEGORY_SOCIAL
+      || n.extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("MessagingStyle") == true
+  }
+
   companion object {
     /** Messengers, social networks, mail and browsers: a sum in a chat is not a payment. Same list in src/bankParse.ts. */
-    private val CHAT = Regex("""telegram|whatsapp|viber|securesms|signal|facebook|messenger|instagram|discord|slack|snapchat|skype|tiktok|musically|twitter|reddit|linkedin|vkontakte|tencent|line\.android|android\.gm|mail|outlook|chrome|firefox|browser|youtube|microsoft\.teams""", RegexOption.IGNORE_CASE)
+    private val CHAT = Regex("""(?<!pro)gram(?![a-z])|whatsapp|viber|securesms|signal|facebook|messenger|discord|slack|snapchat|skype|tiktok|musically|twitter|reddit|linkedin|vkontakte|tencent|naver\.line|android\.gm$|mail|outlook|chrome|firefox|browser|youtube|microsoft\.teams""", RegexOption.IGNORE_CASE)
     private val MONEY = Regex("""\d[\d\s.,]*\s?(₴|грн|uah|us\$|\$|usd|дол|€|eur|євро|£|gbp|zł|pln|chf|czk|kč)|(₴|\$|€|£|zł|kč|uah|usd|eur|gbp|pln|chf|czk)\s?[-−–+]?\s?\d""", RegexOption.IGNORE_CASE)
   }
 }

@@ -66,7 +66,7 @@ export function useAutoCapture() {
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import * as BankNotifs from '../modules/bank-notifs/src';
-import { appName, isPaymentNotice, parseBankNotification } from './bankParse';
+import { bankName, isPaymentNotice, parseBankNotification } from './bankParse';
 
 export async function importBankNotifications(): Promise<number> {
   if (Platform.OS !== 'android' || !BankNotifs.available()) return 0;
@@ -78,7 +78,7 @@ export async function importBankNotifications(): Promise<number> {
     const p = isPaymentNotice(n.title || '', n.text || '', n.app, n.known !== false) ? parseBankNotification(n.title || '', n.text || '') : null;
     if (p) {
       const ts = n.ts || Date.now();
-      const x = await localize({ id: n.id, amount: p.amount, merchant: p.merchant || appName(n.app), ts, kind: p.kind, source: 'notif', origAmount: p.origAmount, origCur: p.origCur }, p.cur, ts);
+      const x = await localize({ id: n.id, amount: p.amount, merchant: p.merchant, note: p.merchant ? '' : bankName(n.app, n.title || ''), ts, kind: p.kind, source: 'notif', origAmount: p.origAmount, origCur: p.origCur }, p.cur, ts);
       if (!x) continue; // no exchange rate yet: keep it queued
       list.push(x);
     }

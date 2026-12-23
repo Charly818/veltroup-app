@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
-import { isBankName } from './bankParse';
 import { cloudInit, cloudSave } from './cloud';
 import { dicts, systemLang, T } from './i18n';
 import { Active, DEFAULT_SETTINGS, Rate, Settings, Shift } from './model';
@@ -123,7 +122,7 @@ export function postSubs() {
   });
 }
 
-export type Incoming = { id: string; amount: number; merchant: string; card?: string; ts: number; kind?: 'exp' | 'inc'; source: 'applepay' | 'notif'; origAmount?: number; origCur?: string };
+export type Incoming = { id: string; amount: number; merchant: string; note?: string; card?: string; ts: number; kind?: 'exp' | 'inc'; source: 'applepay' | 'notif'; origAmount?: number; origCur?: string };
 /**
  * Android: one payment often gives two notifications (the bank and Google Wallet), and some apps post the same one twice.
  * Notification ids are "<app>_<time>_<hash of the text>".
@@ -148,15 +147,18 @@ export function importIncoming(list: Incoming[]) {
   const fresh: Incoming[] = [];
   for (const x of list) if (!seen.has(x.id) && x.amount > 0 && !isRepeatNotif(x, [...recent, ...fresh])) fresh.push(x);
   // the bank and the wallet report one payment: when the recorded one has no shop, take it from the other
-  const noShop = (x: { merchant: string }) => !x.merchant.trim() || isBankName(x.merchant);
+  const noShop = (x: { merchant: string }) => !x.merchant.trim();
   const named = list.filter(x => !seen.has(x.id) && !noShop(x) && !fresh.includes(x));
-  for (const x of fresh) if (noShop(x)) x.merchant = named.find(y => isRepeatNotif(y, [x]))?.merchant ?? x.merchant;
-  const fill = (t: Txn) => (t.source === 'notif' && noShop(t) ? named.find(y => isRepeatNotif(y, [t])) : undefined);
+  for (const x of fresh) if (noShop(x)) {
+    const y = named.find(n => isRepeatNotif(n, [x]));
+    if (y) { x.merchant = y.merchant; x.note = ''; }
+  }
+  const fill = (t: Txn) => (t.source === 'notif' && noShop(t) && t.review ? named.find(y => isRepeatNotif(y, [t])) : undefined);
   if (recent.some(fill)) setState(s => ({
     txns: s.txns.map(t => {
       const y = fill(t); if (!y) return t;
       const guess = t.review ? guessCategory(y.merchant, s.rules, s.cats) : null;
-      return { ...t, merchant: y.merchant.trim(), ...(guess ? { catId: guess, review: false } : {}) };
+      return { ...t, merchant: y.merchant.trim(), note: '', ...(guess ? { catId: guess, review: false } : {}) };
     }),
   }));
   if (!fresh.length) return 0;
@@ -178,7 +180,7 @@ export function importIncoming(list: Incoming[]) {
       const guess = kind === 'exp' ? guessCategory(x.merchant, s.rules, s.cats) : null;
       add.push({
         id: 'auto_' + x.id, ts: x.ts, amount: Math.round(x.amount * 100) / 100, kind,
-        catId: guess ?? (kind === 'exp' ? OTHER_EXP : 'c_other_in'), merchant: x.merchant.trim(), note: '',
+        catId: guess ?? (kind === 'exp' ? OTHER_EXP : 'c_other_in'), merchant: x.merchant.trim(), note: x.note ?? '',
         source: x.source, card: x.card || undefined, review: kind === 'exp' && !guess,
         ...(x.origCur ? { origAmount: x.origAmount, origCur: x.origCur } : {}),
       });

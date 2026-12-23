@@ -1,8 +1,9 @@
 // Run: npm test
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isPaymentNotice, parseBankNotification, parsePaymentText } from '../src/bankParse';
+import { bankName, CHAT_APP_RE, isPaymentNotice, parseBankNotification, parsePaymentText } from '../src/bankParse';
 import { calcAll, DEFAULT_SETTINGS, fmtMoney, parseNum } from '../src/model';
 import { DEFAULT_CATS, guessCategory, nextDate, postDueSubs, Sub } from '../src/money';
 import { convertRows, markDups, parseStatement } from '../src/statement';
@@ -37,22 +38,45 @@ test('what counts as a payment', () => {
   assert.equal(note('ПриватБанк', 'Кредитний ліміт 5000 грн'), null);
   assert.equal(note('monobank', 'Оплату 500 грн відхилено'), null);
 });
-test('chats and bank adverts are not payments', () => {
-  const TG = 'org.telegram.messenger';
-  assert.equal(isPaymentNotice('Ч@ТИК', 'з Ч@ТИК с 45,13 ₴', TG, false), false);
-  assert.equal(isPaymentNotice('Мама', 'оплата 500 грн *1234', TG, false), false);
-  assert.equal(isPaymentNotice('Shop', 'Навушники 500 грн', 'com.shop', false), false);
-  for (const s of ['Оплачуйте товар частинами від 354 ₴ на місяць', 'Оплачуйте товар частинами. 354 ₴ × 3', 'Знижка до 500 ₴ на все', 'Отримайте 100 ₴ за друга', 'Buy now, pay later: $50']) assert.equal(isPaymentNotice('monobank', s, 'com.ftband.mono', true), false, s);
-  const real: [string, string][] = [['monobank', 'Оплата частинами −354 ₴ Rozetka'], ['MAGAZYN', '334,55 ₴ with Visa ••1218'], ['MAGAZYN', '334,55 ₴'], ['MAGAZYN', 'Картка 1218 334,55 грн'], ['MAGAZYN', '1218\n334,55₴'], ['Bank', 'Paid £12.40 at Tesco'], ['АТБ', '−149,00₴ Баланс 1 000,00₴'], ['АТБ', '−149 ₴. Отримайте кешбек у грудні']];
-  for (const [a, b] of real) for (const known of [true, false]) assert.equal(isPaymentNotice(a, b, 'com.some.bank', known), true, b);
+// [title, text, sum, shop]
+const REAL: [string, string, number, string][] = [
+  // monobank style: an emoji, the sum, the shop
+  ['monobank', '🛒 334,55₴ MAGAZYN\nБаланс 1 000,00₴', 334.55, 'MAGAZYN'], ['🛒 334,55₴', 'MAGAZYN\nБаланс 1 000,00₴', 334.55, 'MAGAZYN'], ['🛒 MAGAZYN', '334,55₴', 334.55, 'MAGAZYN'],
+  ['monobank', '🛒 149₴', 149, ''], ['monobank', '☕️ 55.00₴ Aroma Kava. Баланс 1 234.56₴', 55, 'Aroma Kava'], ['monobank', '💳 -149.00₴\nСільпо\nБаланс 20.00₴', 149, 'Сільпо'], ['monobank', '👨‍👩‍👧 120₴ Іграшки', 120, 'Іграшки'],
+  // card digits next to the sum
+  ['MAGAZYN', 'Visa ••1218 334,55 ₴', 334.55, 'MAGAZYN'], ['MAGAZYN', '334,55 ₴ · Visa ·· 1218', 334.55, 'MAGAZYN'], ['MAGAZYN', '334,55 ₴ with Visa •••• 1218', 334.55, 'MAGAZYN'], ['MAGAZYN', '1218\n334,55₴', 334.55, 'MAGAZYN'], ['MAGAZYN', 'Картка 1218 334,55 грн', 334.55, 'MAGAZYN'],
+  ['Приват24', 'Оплата карткою Visa *1218 SILPO 149.00 UAH', 149, 'SILPO'], ['Приват24', '149.00UAH Продукти: SILPO, Київ\n5*18 12:01\nБал. 20.00UAH', 149, 'Продукти: SILPO, Київ'], ['ПУМБ', 'Покупка 149,00 UAH. Картка *1218. SILPO KYIV. Доступно 1 000,00 UAH', 149, 'SILPO KYIV'],
+  ['Списання з картки', '149 ₴ SILPO. Доступно 50 ₴', 149, 'SILPO'], ['monobank', 'Оплата 149,00₴\nСума: 149,00₴\nМагазин АТБ', 149, 'Магазин АТБ'],
+  // a real charge next to the same words an advert uses
+  ['monobank', 'Оплата частинами −354 ₴ Rozetka', 354, 'Rozetka'], ['monobank', 'Оплата частинами Rozetka 354 ₴. Наступний платіж 23.01', 354, 'Rozetka'], ['monobank', 'Оплата 149 ₴ SILPO. Отримайте кешбек', 149, 'SILPO'], ['АТБ', '−149 ₴. Отримайте кешбек у грудні', 149, 'АТБ'], ['monobank', '−149₴ Сільпо. Кредитний ліміт 5 000 ₴', 149, 'Сільпо'],
+  ['Revolut', 'You spent €12.40 at Netflix', 12.4, 'Netflix'], ['Netflix', 'Paid €12.40 with card ending 1218', 12.4, 'Netflix'], ['Wise', 'You sent 50 EUR to Ivan', 50, 'Ivan'], ['mBank', 'Zakup 45,13 zł BIEDRONKA. Karta *1218', 45.13, 'BIEDRONKA'],
+];
+const NOT_PAID: [string, string][] = [
+  ['monobank', 'Оплачуйте товар частинами від 354 ₴ на місяць'], ['Оплачуйте товар частинами', '354 ₴ × 3 платежі'], ['Оплачуйте товар частинами', '−354 ₴ щомісяця'], ['monobank', 'Розбий покупку на частини: 354 ₴ на місяць'], ['monobank', 'Оплата частинами від 354 ₴. Оформіть зараз'],
+  ['ПриватБанк', 'Знижка до 500 ₴ на все'], ['ПриватБанк', 'Отримайте 100 ₴ на картку *1218'], ['monobank', 'Запроси друга й отримай 50 ₴'], ['monobank', 'Вам доступний кредит 50 000 ₴'], ['monobank', 'Ваш ліміт збільшено до 50 000 ₴'], ['Revolut', 'Buy now, pay later: $50'], ['Revolut', 'Invite friends and get $10'],
+  ['monobank', 'Наступний платіж 354 ₴ буде списано 25.12'], ['monobank', '340 ₴ буде списано завтра з картки *1218'], ['monobank', 'Іван просить 500 ₴'], ['Приват24', 'Рахунок до сплати 450 грн'], ['Revolut', 'Upcoming payment: €9.99 Spotify'], ['monobank', 'Баланс 1 000 ₴'],
+];
+test('real payments: sum and shop', () => {
+  for (const [a, b, sum, shop] of REAL) {
+    const x = parseBankNotification(a, b)!;
+    assert.deepEqual([x.amount, x.merchant, x.kind, isPaymentNotice(a, b, 'com.ftband.mono', true)], [sum, shop, 'exp', true], `${a} | ${b}`);
+  }
+  assert.deepEqual(['+500 ₴ Від: Іван', 'Зараховано 15 000 ₴. Зарплата'].map(t => [isPaymentNotice('monobank', t), parseBankNotification('monobank', t)!.kind, parseBankNotification('monobank', t)!.merchant]), [[true, 'inc', 'Іван'], [true, 'inc', 'Зарплата']]);
 });
-test('card digits and shop names', () => {
-  const p = (a: string, b: string) => { const x = parseBankNotification(a, b)!; return [x.amount, x.merchant]; };
-  for (const s of ['Visa ••1218 334,55 ₴', 'Visa ··1218 334,55 ₴', 'Картка 1218 334,55 грн', '1218\n334,55₴', '334,55 ₴ with Visa •••• 1218']) assert.deepEqual(p('MAGAZYN', s), [334.55, 'MAGAZYN'], s);
-  assert.deepEqual(p('Приват24', 'Оплата карткою *1218 SILPO 149.00 UAH'), [149, 'SILPO']);
-  assert.deepEqual(p('Приват24', 'Оплата карткою Visa *1218 SILPO 149.00 UAH'), [149, 'SILPO']);
-  assert.deepEqual(p('Paid with card', '149 ₴ MAGAZYN'), [149, 'MAGAZYN']);
-  assert.deepEqual(p('monobank', '−149,00₴ Баланс 1 000,00₴'), [149, 'monobank']);
+test('adverts, reminders and chats are not payments', () => {
+  for (const [a, b] of NOT_PAID) for (const known of [true, false]) assert.equal(isPaymentNotice(a, b, 'com.ftband.mono', known), false, `${a} | ${b}`);
+  for (const app of ['org.telegram.messenger', 'org.thunderdog.challegram', 'com.viber.voip', 'com.whatsapp', 'com.google.android.gm', 'jp.naver.line.android']) assert.equal(isPaymentNotice('Мама', 'оплата −500 грн *1234', app, false), false, app);
+  // "read all apps": shops and delivery only count when they say the money was taken
+  for (const [a, b] of [['Анна', 'з Ч@ТИК с 45,13 ₴'], ['Нова пошта', 'Посилка прибула. До сплати 450 грн'], ['Rozetka', 'Навушники 500 грн'], ['OLX', 'Нова ціна: 2 500 грн'], ['Bolt', 'Поїздка 120 ₴, водій чекає']]) assert.equal(isPaymentNotice(a, b, 'com.some.shop', false), false, b);
+  for (const [a, b] of [['Нова пошта', 'Оплачено 85 ₴'], ['MAGAZYN', '334,55 ₴'], ['MAGAZYN', 'Visa ••1218 334,55 ₴'], ['Bank', 'Paid £12.40 at Tesco']]) assert.equal(isPaymentNotice(a, b, 'com.some.shop', false), true, b);
+  assert.equal(isPaymentNotice('X', '20 ₴ Кава', 'com.some.bank', false), true);
+});
+test('the Android service filters the same apps', () => {
+  const kt = readFileSync('modules/bank-notifs/android/src/main/java/com/ch4r1y/banknotifs/BankNotificationService.kt', 'utf8');
+  assert.equal(kt.match(/CHAT = Regex\("""(.*?)"""/)![1], CHAT_APP_RE.source);
+  const apps = kt.match(/APPS = setOf\(([\s\S]*?)\n\s*\)/)![1].match(/"[a-z0-9._]+"/gi)!.map(a => a.slice(1, -1));
+  assert.ok(apps.length > 30, String(apps.length)); assert.deepEqual(apps.filter(a => CHAT_APP_RE.test(a)), []);
+  assert.equal(CHAT_APP_RE.test('com.google.android.gms'), false); // Google Play services post the tap-to-pay receipt on some phones
 });
 test('subscriptions', () => {
   assert.equal(nextDate(nextDate('2027-01-31', 'month', 31), 'month', 31), '2027-03-31');
@@ -105,12 +129,15 @@ test('store: repeated notifications, deleted rate, unreadable journal', async ()
 });
 test('one payment from the bank and the wallet keeps the shop name', () => {
   const T = Date.now();
-  const n = (app: string, h: number, merchant: string, ts = T): Incoming => ({ id: `${app}_${ts}_${h}`, ts, amount: 334.55, merchant, kind: 'exp', source: 'notif' });
-  const shops = () => getState().txns.map(x => x.merchant);
+  const n = (app: string, h: number, merchant: string, ts = T): Incoming => ({ id: `${app}_${ts}_${h}`, ts, amount: 334.55, merchant, note: merchant ? '' : bankName('com.ftband.mono', ''), kind: 'exp', source: 'notif' });
+  const shops = () => getState().txns.map(x => [x.merchant, x.note]);
   const reset = () => setState(() => ({ txns: [], subs: [], seen: [] }));
-  reset(); importIncoming([n('bank', 1, ''), n('wallet', 2, 'MAGAZYN')]); assert.deepEqual(shops(), ['MAGAZYN']);
-  reset(); importIncoming([n('bank', 1, 'monobank')]); importIncoming([n('wallet', 2, 'MAGAZYN', T + 2000)]); assert.deepEqual(shops(), ['MAGAZYN']);
-  reset(); importIncoming([n('wallet', 2, 'MAGAZYN')]); importIncoming([n('bank', 1, 'monobank')]); assert.deepEqual(shops(), ['MAGAZYN']);
+  reset(); importIncoming([n('bank', 1, '')]); assert.deepEqual(shops(), [['', 'monobank']]);
+  reset(); importIncoming([n('bank', 1, ''), n('wallet', 2, 'АТБ')]); assert.deepEqual(shops(), [['АТБ', '']]);
+  assert.equal(getState().txns[0].catId, 'c_food');
+  reset(); importIncoming([n('bank', 1, '')]); importIncoming([n('wallet', 2, 'АТБ', T + 2000)]); assert.deepEqual(shops(), [['АТБ', '']]);
+  assert.deepEqual([getState().txns[0].catId, getState().txns[0].review], ['c_food', false]);
+  reset(); importIncoming([n('wallet', 2, 'АТБ')]); importIncoming([n('bank', 1, '', T + 2000)]); assert.deepEqual(shops(), [['АТБ', '']]);
 });
 test('subscription and the notification about it count once', () => {
   const now = Date.now(); const day = (n: number) => { const d = new Date(now + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

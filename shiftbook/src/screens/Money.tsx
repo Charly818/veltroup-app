@@ -141,7 +141,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
             <Ionicons name="help-circle" size={22} color="#111" />
             <View style={{ flex: 1 }}>
               <Text style={st.reviewT}>{t.needCatN.replace('{n}', String(review.length))}</Text>
-              <Text style={st.reviewS}>{review[0].merchant || '—'} · {fmtMoney(review[0].amount, cur)} · {t.tapToSort}</Text>
+              <Text style={st.reviewS}>{review[0].merchant || review[0].note || '—'} · {fmtMoney(review[0].amount, cur)} · {t.tapToSort}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#111" />
           </Pressable>
@@ -281,16 +281,17 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
 
 function TxnRow({ x, cat, cur, t, onPress }: { x: Txn; cat?: Category; cur: string; t: ReturnType<typeof useT>; onPress: () => void }) {
   const auto = x.source === 'applepay' || x.source === 'notif';
+  const bank = auto && !x.merchant ? x.note : ''; // the notification had no shop: show the bank instead
   return (
     <Pressable onPress={() => { tap(); onPress(); }} style={st.line}>
       <CatIcon cat={cat} size={34} />
       <View style={{ flex: 1 }}>
-        <Text style={st.lineT} numberOfLines={1}>{x.merchant || catName(cat, t)}</Text>
+        <Text style={st.lineT} numberOfLines={1}>{x.merchant || bank || catName(cat, t)}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           {auto && <Ionicons name={x.source === 'applepay' ? 'logo-apple' : 'notifications'} size={12} color={C.muted} />}
           {x.source === 'sub' && <Ionicons name="repeat" size={12} color={C.muted} />}
           <Text style={[st.lineS, x.review && { color: C.accent }]} numberOfLines={1}>
-            {x.review ? t.needCat : catName(cat, t)} · {hhmm(x.ts)}{x.origCur && x.origAmount ? ` · ${fmtMoney(x.origAmount, curSymbol(x.origCur))}` : ''}{x.note ? ` · ${x.note}` : ''}
+            {x.review ? t.needCat : catName(cat, t)} · {hhmm(x.ts)}{x.origCur && x.origAmount ? ` · ${fmtMoney(x.origAmount, curSymbol(x.origCur))}` : ''}{x.note && !bank ? ` · ${x.note}` : ''}
           </Text>
         </View>
       </View>
