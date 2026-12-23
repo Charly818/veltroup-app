@@ -22,7 +22,7 @@ for m in re.finditer(r'<node[^>]*>',x):
         if k==n: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 }
-tapt() { local p; p=$(xy "$1" "$2"); if [ -z "$p" ]; then echo "MISSING: $1" | tee -a "$R"; return 1; fi; adb shell input tap $p; }
+tapt() { local p; p=$(xy "Close app"); [ -n "$p" ] && { adb shell input tap $p; sleep 3; }; p=$(xy "$1" "$2"); if [ -z "$p" ]; then echo "MISSING: $1" | tee -a "$R"; return 1; fi; adb shell input tap $p; }
 adup() { adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q AdActivity; }
 # expect <yes|no> <name>: is the ad on screen within 8 s?
 expect() {
@@ -39,12 +39,15 @@ closead() {
   adb shell dumpsys activity activities | grep ResumedActivity | grep -q "$P/" && echo "ok   back in the app" | tee -a "$R" || echo "FAIL not back in the app" | tee -a "$R"
   sleep 1; shot after-ad
 }
-launch() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep "$1"; }
+# "Pixel Launcher isn't responding" on the slow emulator covers the app and swallows the taps
+clean() { for _ in 1 2 3; do p=$(xy "Close app"); [ -z "$p" ] && break; adb shell input tap $p; sleep 3; done; }
+launch() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep "$1"; clean; }
 
 adb install -r universal.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$p 2>/dev/null; done
 for p in ACTIVE_CALORIES_BURNED BASAL_METABOLIC_RATE TOTAL_CALORIES_BURNED NUTRITION WEIGHT EXERCISE; do adb shell pm grant $P android.permission.health.READ_$p 2>/dev/null; done
 adb shell settings put global hide_error_dialogs 1
+sleep 30; clean; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb logcat -c
 case $APP in
   shiftbook)
