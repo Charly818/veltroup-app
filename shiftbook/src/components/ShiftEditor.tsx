@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { addDays, calcAll, fmtDur, fmtMoney, hasUnits, parseNum, Shift, uid } from '../model';
+import { breakFromText, breakText, calcAll, fmtDur, fmtMoney, hasUnits, parseNum, Shift, shiftEnd, uid } from '../model';
 import { adPause } from '../monetize';
 import { deleteShift, upsertShift, useStore, useT } from '../store';
 import { C, num } from '../theme';
@@ -24,7 +24,7 @@ export function ShiftEditor({ target, onClose }: { target: EditTarget; onClose: 
     if (!target) return;
     const sh = target.shift;
     if (sh) {
-      setStart(sh.start); setEnd(sh.end); setBrk(String(sh.breakMin)); setRateId(sh.rateId);
+      setStart(sh.start); setEnd(sh.end); setBrk(breakText(sh.breakMin)); setRateId(sh.rateId);
       setExtra(sh.extra ? String(sh.extra) : ''); setNote(sh.note); setUnits(sh.units ? String(sh.units) : '');
     } else {
       const d = new Date(target.day ?? Date.now()); d.setHours(9, 0, 0, 0);
@@ -35,18 +35,11 @@ export function ShiftEditor({ target, onClose }: { target: EditTarget; onClose: 
     setErr('');
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // end time keeps the start date; if it is earlier than start the shift goes past midnight
-  const realEnd = useMemo(() => {
-    const e = new Date(start); const ee = new Date(end);
-    e.setHours(ee.getHours(), ee.getMinutes(), 0, 0);
-    let ms = e.getTime();
-    if (ms <= start) ms = addDays(ms, 1);
-    return ms;
-  }, [start, end]);
+  const realEnd = shiftEnd(start, end, target?.shift);
 
   const rate = rates.find(r => r.id === rateId);
   const draft: Shift = {
-    id: target?.shift?.id ?? '__draft', start, end: realEnd, breakMin: Math.round(parseNum(brk)),
+    id: target?.shift?.id ?? '__draft', start, end: realEnd, breakMin: breakFromText(brk, target?.shift?.breakMin),
     rateId, note: note.trim(), extra: parseNum(extra),
     // quantity typed for a piecework rate doesn't stay on the shift after switching to an hourly one
     units: !rate || hasUnits(rate) ? parseNum(units) || undefined : undefined,

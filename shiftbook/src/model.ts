@@ -1,10 +1,15 @@
 export type RateStep = { from: string; amount: number; unitPrice?: number }; // from = YYYY-MM-DD
 export type Rate = { id: string; name: string; color: string; history: RateStep[]; unit?: string };
 export type Shift = {
-  id: string; start: number; end: number; breakMin: number;
+  id: string; start: number; end: number;
+  /** minutes; the timer saves a fraction, so breaks count to the second */
+  breakMin: number;
   rateId: string | null; note: string; extra: number; units?: number;
 };
-export type Active = { start: number; rateId: string | null; note: string; breakMs: number; breakStart: number | null };
+export type Active = { start: number; rateId: string | null; note: string; breakMs: number; breakStart: number | null;
+  /** when the timer was last started, paused or resumed */
+  mark?: number;
+};
 export type Settings = {
   currency: string; lang: 'auto' | 'uk' | 'en';
   otEnabled: boolean; otAfter: number; otMult: number;
@@ -51,6 +56,38 @@ export function workedHours(s: { start: number; end: number; breakMin: number },
   let min = Math.max(0, (s.end - s.start) / 60000 - s.breakMin);
   if (rounding > 0) min = Math.round(min / rounding) * rounding;
   return min / 60;
+}
+
+// ---- timer ----
+export const startTimer = (now: number, rateId: string | null): Active => ({ start: now, rateId, note: '', breakMs: 0, breakStart: null, mark: now });
+export const toggleBreak = (a: Active, now: number): Active => (a.breakStart
+  ? { ...a, breakMs: a.breakMs + Math.max(0, now - a.breakStart), breakStart: null, mark: now }
+  : { ...a, breakStart: now, mark: now });
+/**
+ * Time on the clock without breaks. The screen passes the time of its last tick, which can be older than the last
+ * pause or resume: counting from it would show less time than before the break.
+ */
+export function workedMs(a: Active, tick: number): number {
+  const now = Math.max(tick, a.mark ?? a.breakStart ?? a.start);
+  return Math.max(0, (a.breakStart ?? now) - a.start - a.breakMs);
+}
+/** The finished shift, or null for a timer that ran less than a minute. */
+export function finishTimer(a: Active, now: number, id: string): Shift | null {
+  if (now - a.start < 60000) return null;
+  return { id, start: a.start, end: now, breakMin: (now - a.start - workedMs(a, now)) / 60000, rateId: a.rateId, note: a.note, extra: 0 };
+}
+
+// ---- shift editor ----
+/** Break in the minutes field: whole minutes, or one decimal after a timer. */
+export const breakText = (min: number) => String(Math.round(min * 10) / 10);
+/** An untouched field keeps the exact break of the timer. */
+export const breakFromText = (text: string, saved?: number) => (saved !== undefined && text === breakText(saved) ? saved : parseNum(text));
+/** End time keeps the start date; if it is earlier than the start, the shift goes past midnight. An untouched shift keeps its seconds. */
+export function shiftEnd(start: number, end: number, saved?: { start: number; end: number }): number {
+  if (saved && saved.start === start && saved.end === end) return end;
+  const e = new Date(start), picked = new Date(end);
+  e.setHours(picked.getHours(), picked.getMinutes(), 0, 0);
+  return e.getTime() <= start ? addDays(e.getTime(), 1) : e.getTime();
 }
 
 export type Calc = { hours: number; otHours: number; perHour: number; unitPrice: number; units: number; unitPay: number; pay: number };
@@ -108,6 +145,10 @@ export const fmtDur = (hours: number, h: string, m: string) => {
   const hh = Math.floor(total / 60), mm = total % 60;
   if (!hh) return `${mm} ${m}`;
   return mm ? `${hh} ${h} ${mm} ${m}` : `${hh} ${h}`;
+};
+export const fmtBreak = (min: number, m: string, s: string) => {
+  const sec = Math.round(min * 60);
+  return sec < 60 ? `${sec} ${s}` : `${Math.round(sec / 60)} ${m}`;
 };
 export const fmtClock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));

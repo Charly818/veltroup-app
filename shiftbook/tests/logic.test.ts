@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bankName, CHAT_APP_RE, isPaymentNotice, parseBankNotification, parsePaymentText } from '../src/bankParse';
-import { calcAll, DEFAULT_SETTINGS, fmtMoney, parseNum } from '../src/model';
+import { breakFromText, breakText, calcAll, DEFAULT_SETTINGS, finishTimer, fmtBreak, fmtMoney, parseNum, shiftEnd, startTimer, toggleBreak, workedMs } from '../src/model';
 import { DEFAULT_CATS, guessCategory, nextDate, postDueSubs, Sub } from '../src/money';
 import { convertRows, markDups, parseStatement } from '../src/statement';
 import { deleteRate, getState, postSubs, upsertSub, upsertTxn, importIncoming, Incoming, load, setState, upsertRate } from '../src/store';
@@ -182,4 +182,44 @@ test('pay: overtime and weekend', () => {
   const sh = { id: '1', start, end: start + 10 * 3600e3, breakMin: 0, rateId: 'r', note: '', extra: 0 };
   const r = [{ id: 'r', name: '', color: '', history: [{ from: '2000-01-01', amount: 100 }] }];
   assert.equal(calcAll([sh], r, { ...DEFAULT_SETTINGS, otEnabled: true }).get('1')!.pay, 1100);
+});
+test('timer: breaks of any length are taken off, to the second', () => {
+  const rate = { id: 'r', name: 'R', color: '#fff', history: [{ from: '2000-01-01', amount: 100 }] };
+  const T0 = new Date(2026, 11, 24, 13, 5, 40).getTime(), at = (s: number) => T0 + s * 1000;
+  const pay = (sh: any) => calcAll([sh], [rate], DEFAULT_SETTINGS).get(sh.id)!.pay;
+  // Anton's recording: 80 s on the clock, three short breaks, 52 s of work = 1,47 at the hourly rate
+  let a = startTimer(T0, 'r');
+  for (const s of [42, 52, 56, 66, 70, 78]) a = toggleBreak(a, at(s)); // breaks: 42-52, 56-66, 70-78
+  assert.equal(workedMs(a, at(80)), 52000);
+  const sh = finishTimer(a, at(80), 'x')!;
+  assert.equal(Math.round(pay(sh) * 1e6), Math.round((52 / 3600) * 100 * 1e6));
+  // 30 min 29 s of break, finished while still on a break
+  a = toggleBreak(startTimer(T0, 'r'), at(3600));
+  assert.equal(workedMs(a, at(3600 + 1829)), 3600e3);
+  assert.equal(Math.round(pay(finishTimer(a, at(3600 + 1829), 'x')) * 1e6), 100e6);
+  // the first minute is still thrown away
+  assert.equal(finishTimer(startTimer(T0, 'r'), at(59), 'x'), null);
+});
+test('timer: the clock never goes back after a break', () => {
+  const T0 = 1e12;
+  const paused = toggleBreak(startTimer(T0, 'r'), T0 + 42000);
+  const resumed = toggleBreak(paused, T0 + 47000);
+  // the screen may still hold the time of its last tick, from before the pause ended
+  for (const tick of [42000, 43500, 47000]) assert.equal(workedMs(resumed, T0 + tick), 42000);
+  assert.equal(workedMs(resumed, T0 + 48000), 43000);
+  assert.equal(workedMs(paused, T0 + 41000), 42000);
+  assert.equal(workedMs(startTimer(T0, 'r'), T0 - 20000), 0);
+});
+test('break length on screen and in the editor', () => {
+  assert.deepEqual([28 / 60, 0.999, 1, 10.48, 30].map(m => fmtBreak(m, 'хв', 'с')), ['28 с', '1 хв', '1 хв', '10 хв', '30 хв']);
+  const sh = { start: new Date(2026, 11, 24, 13, 5, 40).getTime(), end: new Date(2026, 11, 24, 13, 7, 0, 300).getTime(), breakMin: 28 / 60 };
+  assert.equal(breakText(sh.breakMin), '0.5');
+  assert.equal(breakFromText(breakText(sh.breakMin), sh.breakMin), sh.breakMin); // untouched: stays exact
+  assert.equal(breakFromText('2', sh.breakMin), 2);
+  assert.equal(breakFromText('30', undefined), 30);
+  // opening a timer shift and saving it does not cut off the seconds
+  assert.equal(shiftEnd(sh.start, sh.end, sh), sh.end);
+  // a changed end keeps the date of the start, or goes past midnight
+  assert.equal(shiftEnd(sh.start, new Date(2026, 11, 24, 18, 0).getTime(), sh), new Date(2026, 11, 24, 18, 0).getTime());
+  assert.equal(shiftEnd(sh.start, new Date(2026, 11, 24, 2, 0).getTime(), sh), new Date(2026, 11, 25, 2, 0).getTime());
 });

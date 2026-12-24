@@ -14,7 +14,7 @@ export async function exportCsv(list: Shift[], all: Shift[], rates: Rate[], st: 
   const q = (v: string) => (/[;,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const rows = [...list].sort((a, b) => a.start - b.start).map(s => {
     const c = calc.get(s.id)!;
-    return [dayKey(s.start), hhmm(s.start), hhmm(s.end), String(s.breakMin), dec(c.hours), dec(c.otHours),
+    return [dayKey(s.start), hhmm(s.start), hhmm(s.end), String(Math.round(s.breakMin * 100) / 100).replace('.', sep === ';' ? ',' : '.'), dec(c.hours), dec(c.otHours),
       q(s.rateId ? byId.get(s.rateId)?.name ?? '' : ''), dec(c.perHour), String(c.units).replace('.', sep === ';' ? ',' : '.'), dec(c.unitPrice), dec(s.extra || 0), dec(c.pay), q(s.note)].join(sep);
   });
   const total = list.reduce((a, s) => { const c = calc.get(s.id)!; return { h: a.h + c.hours, p: a.p + c.pay }; }, { h: 0, p: 0 });

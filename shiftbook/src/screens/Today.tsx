@@ -6,7 +6,7 @@ import { EditTarget } from '../components/ShiftEditor';
 import { ShiftRow } from '../components/ShiftRow';
 import { Btn, Card, Field, FormScroll, Label, Segmented, tap } from '../components/ui';
 import {
-  addDays, addMonths, calcAll, currentAmount, currentUnitPrice, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, totals, uid,
+  addDays, addMonths, calcAll, currentAmount, currentUnitPrice, finishTimer, fmtBreak, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, startTimer, toggleBreak, totals, uid, workedMs,
 } from '../model';
 import { adPause } from '../monetize';
 import { setState, upsertRate, useStore, useT } from '../store';
@@ -42,11 +42,11 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
   // live timer
   let live = null;
   if (active) {
-    const breakNow = active.breakStart ? now - active.breakStart : 0;
-    const workedMs = now - active.start - active.breakMs - breakNow;
+    const worked = workedMs(active, now);
     const rate = active.rateId ? rateById.get(active.rateId) : undefined;
-    const pay = (workedMs / 3600000) * (rate ? currentAmount(rate) : 0);
-    live = { workedMs, pay, breakMin: Math.round((active.breakMs + breakNow) / 60000), rate, onBreak: !!active.breakStart };
+    const pay = (worked / 3600000) * (rate ? currentAmount(rate) : 0);
+    const breakMin = (Math.max(now, active.mark ?? 0) - active.start - worked) / 60000;
+    live = { worked, pay, breakMin, rate, onBreak: !!active.breakStart };
   }
   const lastRateId = shifts.length ? [...shifts].sort((a, b) => b.start - a.start)[0].rateId : null;
   const timerRateId = active?.rateId ?? (lastRateId && rateById.has(lastRateId) ? lastRateId : rates[0].id);
@@ -54,25 +54,16 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
   const chosenRate = active?.rateId ?? (pendingRate && rateById.has(pendingRate) ? pendingRate : timerRateId);
 
   function start() {
-    setState(() => ({ active: { start: Date.now(), rateId: chosenRate, note: '', breakMs: 0, breakStart: null } }));
+    setState(() => ({ active: startTimer(Date.now(), chosenRate) }));
   }
-  function toggleBreak() {
-    setState(s => {
-      if (!s.active) return {};
-      const a = s.active;
-      return a.breakStart
-        ? { active: { ...a, breakMs: a.breakMs + (Date.now() - a.breakStart), breakStart: null } }
-        : { active: { ...a, breakStart: Date.now() } };
-    });
+  function pauseOrResume() {
+    setState(s => (s.active ? { active: toggleBreak(s.active, Date.now()) } : {}));
   }
   function finish() {
     setState(s => {
       if (!s.active) return {};
-      const a = s.active; const end = Date.now();
-      const breakMs = a.breakMs + (a.breakStart ? end - a.breakStart : 0);
-      if (end - a.start < 60000) return { active: null };
-      const sh = { id: uid(), start: a.start, end, breakMin: Math.round(breakMs / 60000), rateId: a.rateId, note: a.note, extra: 0 };
-      return { active: null, shifts: [sh, ...s.shifts] };
+      const sh = finishTimer(s.active, Date.now(), uid());
+      return { active: null, shifts: sh ? [sh, ...s.shifts] : s.shifts };
     });
     adPause();
   }
@@ -100,11 +91,11 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
           </View>
           {active && <Text style={st.since}>{t.startedAt} {hhmm(active.start)}</Text>}
         </View>
-        <Text style={[st.clock, num, !active && { color: C.dim }]}>{fmtClock(live?.workedMs ?? 0)}</Text>
+        <Text style={[st.clock, num, !active && { color: C.dim }]}>{fmtClock(live?.worked ?? 0)}</Text>
         {active ? (
           <View style={st.liveRow}>
             <Text style={[st.liveMoney, num]}>{fmtMoney(live!.pay, cur)}</Text>
-            {live!.breakMin > 0 && <Text style={st.liveSub}>{t.breakTotal}: {live!.breakMin} {t.minShort}</Text>}
+            {live!.breakMin * 60 >= 1 && <Text style={st.liveSub}>{t.breakTotal}: {fmtBreak(live!.breakMin, t.minShort, t.secShort)}</Text>}
           </View>
         ) : null}
         {rates.length > 1 && (
@@ -123,7 +114,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
         )}
         {active ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn kind="ghost" icon={live!.onBreak ? 'play' : 'pause'} title={live!.onBreak ? t.resume : t.pause} onPress={toggleBreak} style={{ flex: 1 }} />
+            <Btn kind="ghost" icon={live!.onBreak ? 'play' : 'pause'} title={live!.onBreak ? t.resume : t.pause} onPress={pauseOrResume} style={{ flex: 1 }} />
             <Btn icon="stop" title={t.finish} color={C.danger} onPress={finish} style={{ flex: 1 }} />
           </View>
         ) : (

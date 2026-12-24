@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Calc, fmtDur, fmtMoney, hhmm, Rate, Shift } from '../model';
+import { Calc, fmtBreak, fmtDur, fmtMoney, hhmm, Rate, Shift } from '../model';
 import { T } from '../i18n';
 import { C, num } from '../theme';
 import { useStore } from '../store';
@@ -22,7 +22,7 @@ export function ShiftRow({ shift, calc, rate, t, cur, onPress, showDate }: {
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={[st.time, num]}>{hhmm(shift.start)} – {hhmm(shift.end)}</Text>
         <Text style={st.sub} numberOfLines={1}>
-          {rate?.name ?? t.noRate}{shift.units ? ` · ${shift.units} ${rate?.unit || t.unitPh}` : ''}{shift.breakMin ? ` · ${t.breakTotal.toLowerCase()} ${shift.breakMin} ${t.minShort}` : ''}{shift.note ? ` · ${shift.note}` : ''}
+          {rate?.name ?? t.noRate}{shift.units ? ` · ${shift.units} ${rate?.unit || t.unitPh}` : ''}{shift.breakMin ? ` · ${t.breakTotal.toLowerCase()} ${fmtBreak(shift.breakMin, t.minShort, t.secShort)}` : ''}{shift.note ? ` · ${shift.note}` : ''}
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
