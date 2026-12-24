@@ -87,12 +87,12 @@ adb shell cmd notification disallow_assistant "$A"; sleep 3
 adb shell dumpsys notification | tr -d '\r' | grep -iE 'assistant' | head -12 > "logs/$API-assistant.txt" || true
 adb shell "cmd notification post -t monobank tagL '🛒 144 uah SILPO4 Баланс 100 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagM 'Оплата 12700.00 uah NOVA Баланс 100 uah'"; sleep 2
-money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 17-codes-off; for s in SILPO4 "700 ₴"; do has "$s"; done
+money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 17-codes-off; adb shell input swipe 540 700 540 1500 300; sleep 2; shot 17a-codes-off; for s in SILPO4 "700 ₴"; do has "$s"; done
 # shift timer: switch it on, start, pause and resume quickly, take one longer break, finish after a minute
 tapt "Settings"; for _ in 1 2 3; do p=$(xy "Show timer"); [ -n "$p" ] && break; adb shell input swipe 540 1500 540 900 300; sleep 2; done
 [ -n "$p" ] && adb shell input tap 925 $(echo $p | awk '{print $2+20}'); sleep 2; shot 18-timer-on
 tapt "Today"; adb shell input swipe 540 700 540 1700 300; sleep 1; tapt "Start shift"; closead; sleep 6; shot 19-timer
-b=$(xy "Break"); f=$(xy "Finish"); echo "break @ $b, finish @ $f" >> "logs/$API-steps.txt"
+b="307 977"; f="773 977" # uiautomator can't read the screen while the clock ticks
 for _ in 1 2 3 4 5 6; do adb shell "input tap $b; sleep 0.4; input tap $b; sleep 0.3"; done
 shot 20-timer-resumed; sleep 2; adb shell input tap $b; sleep 1; shot 21-timer-break1; sleep 12; shot 22-timer-break2; adb shell input tap $b; shot 23-timer-resumed; sleep 35
 shot 24-timer-before-finish; adb shell input tap $f; sleep 4; closead
