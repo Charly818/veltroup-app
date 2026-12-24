@@ -81,13 +81,22 @@ adb shell "cmd notification post -t monobank tagI '🛒 148 uah SILPO Балан
 adb shell "cmd notification post -t monobank tagJ 'Оплата 12500.00 uah NOVA Баланс 100 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagK 'Оплата 12 600,00 uah ROZETKA Баланс 100 uah'"; sleep 2
 money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 16-codes; for s in 148 "500 ₴" "600 ₴"; do has "$s"; done
-A=$(adb shell dumpsys notification | tr -d '\r' | grep -oE '[a-z.]+/[A-Za-z.]*notification\.Assistant' | head -1); [ -n "$A" ] || A=com.google.android.ext.services/android.ext.services.notification.Assistant
+A=$(adb shell dumpsys notification | tr -d '\r' | grep -A1 'Allowed notification assistants' | tail -1 | awk '{print $1}')
 echo "assistant: $A" >> "logs/$API-steps.txt"
 adb shell cmd notification disallow_assistant "$A"; sleep 3
 adb shell dumpsys notification | tr -d '\r' | grep -iE 'assistant' | head -12 > "logs/$API-assistant.txt" || true
 adb shell "cmd notification post -t monobank tagL '🛒 144 uah SILPO4 Баланс 100 uah'"; sleep 2
 adb shell "cmd notification post -t monobank tagM 'Оплата 12700.00 uah NOVA Баланс 100 uah'"; sleep 2
 money; tapt "Transactions" 2; adb shell input swipe 540 1500 540 700 300; sleep 2; shot 17-codes-off; for s in SILPO4 "700 ₴"; do has "$s"; done
+# shift timer: switch it on, start, pause and resume quickly, take one longer break, finish after a minute
+tapt "Settings"; for _ in 1 2 3; do p=$(xy "Show timer"); [ -n "$p" ] && break; adb shell input swipe 540 1500 540 900 300; sleep 2; done
+[ -n "$p" ] && adb shell input tap 925 $(echo $p | awk '{print $2+20}'); sleep 2; shot 18-timer-on
+tapt "Today"; adb shell input swipe 540 700 540 1700 300; sleep 1; tapt "Start shift"; closead; sleep 6; shot 19-timer
+b=$(xy "Break"); f=$(xy "Finish"); echo "break @ $b, finish @ $f" >> "logs/$API-steps.txt"
+for _ in 1 2 3 4 5 6; do adb shell "input tap $b; sleep 0.4; input tap $b; sleep 0.3"; done
+shot 20-timer-resumed; sleep 2; adb shell input tap $b; sleep 1; shot 21-timer-break1; sleep 12; shot 22-timer-break2; adb shell input tap $b; shot 23-timer-resumed; sleep 35
+shot 24-timer-before-finish; adb shell input tap $f; sleep 4; closead
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 3; shot 25-timer-saved; has "breaks "; has "off the clock"
 echo "pid at end: $(adb shell pidof $P || echo DEAD)" | tee -a "logs/$API-steps.txt"
 adb logcat -d > "logs/$API-logcat.txt"
 grep -nE "FATAL|AndroidRuntime|ReactNativeJS|WorkDatabase" "logs/$API-logcat.txt" | head -60
