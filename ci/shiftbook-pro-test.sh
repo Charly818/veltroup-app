@@ -53,18 +53,6 @@ listener disallow_listener; adb uninstall $P; adb install old.apk; first
 adb shell am force-stop $P; adb install -r universal.apk; start
 tapt "Money"; shot p15-update-unused; has "PRO"; has "Left"
 
-say "7. widget on the home screen (best effort)"
-adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1100 540 1100 1500; sleep 2; tapt "Widgets"; sleep 3
-tapt "Search"; adb shell input text Shiftbook; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; tapt "1 widget"; sleep 1
-adb shell input swipe 540 1700 540 1100 400; sleep 2; shot p17-widget-list
-q=$(xy "Shiftbook: ")
-if [ -n "$q" ]; then
-  read -r x y <<< "$q"; y=$((y - 200))
-  adb shell input tap $x $y; sleep 2
-  if [ -n "$(xy "Add")" ]; then tapt "Add"; else adb shell input draganddrop $x $y 540 800 3000; fi; sleep 4; shot p18-widget-placed
-else echo "MISSING: widget preview" | tee -a "$LOG"; fi
-adb shell input keyevent KEYCODE_HOME; sleep 3; shot p19-widget-locked
-link test-pro; adb shell input keyevent KEYCODE_HOME; sleep 5; shot p20-widget-pro
 echo "pid at end: $(adb shell pidof $P || echo DEAD)" | tee -a "$LOG"
 adb logcat -d > "logs/$API-pro-logcat.txt"
 grep -nE "FATAL|AndroidRuntime|ReactNativeJS" "logs/$API-pro-logcat.txt" | head -40

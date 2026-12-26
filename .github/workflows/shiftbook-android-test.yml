@@ -1,5 +1,5 @@
 name: Shiftbook Android test
-# ci/shiftbook-test.txt: line 1 = release tag of the AAB, line 2 = script (shiftbook-test.sh or shiftbook-pro-test.sh),
+# ci/shiftbook-test.txt: line 1 = release tag of the AAB, line 2 = script (shiftbook-test.sh, shiftbook-pro-test.sh or shiftbook-widget-test.sh),
 # line 3 = release tag of an older AAB for the update checks (only for shiftbook-pro-test.sh).
 on:
   workflow_dispatch:

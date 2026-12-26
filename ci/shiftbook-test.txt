@@ -1,3 +1,2 @@
 shiftbook-testads-48
-shiftbook-pro-test.sh
-shiftbook-play-47
+shiftbook-widget-test.sh
