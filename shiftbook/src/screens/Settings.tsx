@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Card, confirm, Label, Row, Segmented, Sep, tap } from '../components/ui';
-import { exportCsv } from '../export';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Card, confirm, FormScroll, Label, Row, Segmented, Sep, tap } from '../components/ui';
+import { exportCsv, exportOpsCsv } from '../export';
 import { parseNum } from '../model';
 import { setState, updateSettings, useStore, useT } from '../store';
 import { C, num } from '../theme';
@@ -9,9 +9,16 @@ import { CURRENCIES } from './Today';
 import Constants from 'expo-constants';
 import { MONETIZED, Paywall, useAdFree } from '../monetize';
 
-function NumInput({ value, onChange, suffix }: { value: number; onChange: (n: number) => void; suffix?: string }) {
+export function NumInput({ value, onChange, suffix }: { value: number; onChange: (n: number) => void; suffix?: string }) {
   const [txt, setTxt] = useState(String(value).replace('.', ','));
+  const last = useRef({ txt, value, onChange });
+  useEffect(() => { last.current = { txt, value, onChange }; });
   useEffect(() => { setTxt(String(value).replace('.', ',')); }, [value]);
+  // leaving the screen with the keyboard open gives no blur event: keep what was typed
+  useEffect(() => () => {
+    const l = last.current; const n = parseNum(l.txt);
+    if (n !== l.value) l.onChange(n);
+  }, []);
   return (
     <View style={st.numWrap}>
       <TextInput value={txt} onChangeText={setTxt} onEndEditing={() => onChange(parseNum(txt))} onBlur={() => onChange(parseNum(txt))}
@@ -40,12 +47,12 @@ function NoAds() {
 
 export function Settings({ top, bottom }: { top: number; bottom: number }) {
   const t = useT();
-  const { settings: s, shifts, rates } = useStore();
+  const { settings: s, shifts, rates, txns, cats } = useStore();
   const sw = (v: boolean, f: (v: boolean) => void) => (
     <Switch value={v} onValueChange={x => { tap(); f(x); }} trackColor={{ true: C.money, false: C.card2 }} />
   );
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
+    <FormScroll iosInsets contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 16, gap: 18 }}>
       <Text style={st.h1}>{t.settings}</Text>
       <NoAds />
 
@@ -62,6 +69,8 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
         <Label>{t.timerTitle}</Label>
         <Card style={{ padding: 0 }}>
           <Row label={t.timerEnabled} sub={t.timerHint}>{sw(s.timer, v => updateSettings({ timer: v }))}</Row>
+          <Sep />
+          <Row label={t.unitsViewT} sub={t.unitsViewH}>{sw(s.unitsView !== false, v => updateSettings({ unitsView: v }))}</Row>
         </Card>
       </View>
 
@@ -103,19 +112,32 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
       </View>
 
       <View>
+        <Label>{t.moneyTitle}</Label>
+        <Card style={{ padding: 0 }}>
+          <Row label={t.budget} sub={t.budgetHint}><NumInput value={s.budget} onChange={n => updateSettings({ budget: n })} suffix={s.currency} /></Row>
+          <Sep />
+          <Row label={t.moneyShifts}>{sw(s.moneyShifts, v => updateSettings({ moneyShifts: v }))}</Row>
+        </Card>
+      </View>
+
+      <View>
         <Label>{t.data}</Label>
         <Card style={{ padding: 0 }}>
           <Row label={t.exportAll} onPress={() => exportCsv(shifts, shifts, rates, s, t, 'all')}>
             <Text style={{ color: C.accent, fontWeight: '700' }}>CSV</Text>
           </Row>
           <Sep />
-          <Row label={t.clearAll} onPress={() => confirm(t.clearAllQ, t.delete, t.cancel, () => setState(() => ({ shifts: [], rates: [], active: null })))}>
+          <Row label={t.exportOps} onPress={() => exportOpsCsv(txns, cats, t, 'all')}>
+            <Text style={{ color: C.accent, fontWeight: '700' }}>CSV</Text>
+          </Row>
+          <Sep />
+          <Row label={t.clearAll} onPress={() => confirm(t.clearAllQ, t.delete, t.cancel, () => setState(() => ({ shifts: [], rates: [], active: null, txns: [], subs: [], rules: [], seen: [] })))}>
             <Text style={{ color: C.danger }}>{t.delete}</Text>
           </Row>
         </Card>
       </View>
       <Text style={st.foot}>Shiftbook {Constants.expoConfig?.version ?? ''}{'\n'}{Platform.OS === 'android' ? t.aboutAndroid : t.about}</Text>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

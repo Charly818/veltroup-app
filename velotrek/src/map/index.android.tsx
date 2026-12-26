@@ -22,6 +22,7 @@ type Props = {
   showsUserLocation?: boolean;
   followsUserLocation?: boolean;
   mapPadding?: Padding;
+  attributionPosition?: { top: number; left: number } | { bottom: number; left: number };
   onPanDrag?: () => void;
   onRegionChangeComplete?: () => void;
   onMapReady?: () => void;
@@ -46,7 +47,8 @@ export const MapView = forwardRef<MapViewRef, Props>(function MapView(props, ref
         center: [c.center.longitude, c.center.latitude],
         ...(c.zoom != null ? { zoom: c.zoom } : {}),
         ...(c.heading != null ? { bearing: c.heading } : {}),
-        padding, duration: o?.duration ?? 500,
+        // без padding: нативна частина сама додає contentInset, інакше відступ подвоюється
+        duration: o?.duration ?? 500,
       });
     },
     async getCamera() {
@@ -62,7 +64,7 @@ export const MapView = forwardRef<MapViewRef, Props>(function MapView(props, ref
       }
       cam.current?.fitBounds([w, s, e, n], { padding: pad(o?.edgePadding), duration: o?.animated === false ? 0 : 600 });
     },
-  }), [padding.top, padding.bottom, padding.left, padding.right]);
+  }), []);
 
   return (
     <Map
@@ -73,7 +75,7 @@ export const MapView = forwardRef<MapViewRef, Props>(function MapView(props, ref
       compass={false}
       logo={false}
       attribution
-      attributionPosition={{ top: 8, left: 8 }}
+      attributionPosition={props.attributionPosition ?? { top: 8, left: 8 }}
       touchPitch={false}
       onRegionWillChange={e => { if (e.nativeEvent.userInteraction) props.onPanDrag?.(); }}
       onRegionDidChange={() => props.onRegionChangeComplete?.()}
@@ -130,7 +132,8 @@ export function Polyline({ coordinates, strokeColors, strokeColor = '#fff', stro
   }, [coordinates, strokeColors, strokeColor]);
 
   return (
-    <GeoJSONSource id={id} data={data}>
+    // tolerance 0: інакше на дрібному масштабі карта викидає відрізки по кілька метрів і маршрут зникає
+    <GeoJSONSource id={id} data={data} tolerance={0}>
       <Layer
         id={id + 'l'}
         type="line"

@@ -3,19 +3,19 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { initAds } from './src/ads';
+import { adPause, initAds } from './src/ads';
 import { kmh, Ride, RideSummary } from './src/geo';
-import { initPremium, premiumCached } from './src/premium';
+import { initPremium, isAdFree, premiumCached } from './src/premium';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { RideDetail } from './src/screens/RideDetail';
 import { RideScreen } from './src/screens/RideScreen';
 import {
-  DEFAULT_SETTINGS, listRides, loadSettings, onRidesChanged, saveRide, saveSettings, Settings,
+  DEFAULT_SETTINGS, listRides, loadSettings, migrateRides, onRidesChanged, saveRide, saveSettings, Settings,
 } from './src/storage';
 import { C } from './src/theme';
-import { setTrackerSettings, useRide } from './src/tracker';
+import { clearActive, isRecording, setTrackerSettings, useRide } from './src/tracker';
 
 type Tab = 'ride' | 'history';
 const TAB_H = 64;
@@ -43,23 +43,27 @@ function Main() {
   useEffect(() => {
     reload();
     loadSettings().then(s => { setSettings(s); setTrackerSettings(s); });
+    void migrateRides();
     return onRidesChanged(reload);
   }, [reload]);
 
   // підписка «без реклами» і реклама — після першого рендера, нічого не блокують
   useEffect(() => {
     initPremium();
-    premiumCached.then(adFree => { if (!adFree) initAds(); });
+    premiumCached.then(adFree => { if (!adFree) initAds(() => !isAdFree() && !isRecording()); });
   }, []);
 
   const updateSettings = (s: Settings) => { setSettings(s); setTrackerSettings(s); saveSettings(s); };
 
+  const today = new Date().toDateString();
   const week = useMemo(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0);
-    const from = d.getTime() - ((d.getDay() + 6) % 7) * 86400000;
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // через setDate, щоб перехід на літній час не зсував тиждень
+    const from = d.getTime();
     const w = rides.filter(r => r.startedAt >= from);
     return { km: w.reduce((s, r) => s + r.distance, 0) / 1000, rides: w.length };
-  }, [rides]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rides, today]);
 
   async function onFinished(r: Ride) {
     const b: string[] = [];
@@ -74,7 +78,14 @@ function Main() {
     for (const m of [100, 250, 500, 1000, 2500, 5000, 10000]) {
       if (total / 1000 < m && (total + r.distance) / 1000 >= m) b.push(`${m} км загалом`);
     }
-    await saveRide(r);
+    try {
+      await saveRide(r);
+    } catch {
+      // чернетка лишається на диску й відновиться після перезапуску
+      Alert.alert('Не вдалося зберегти поїздку', 'Звільніть місце на телефоні й перезапустіть застосунок: поїздка відновиться.');
+      return;
+    }
+    await clearActive();
     setBadges(b);
     setOpenId(r.id);
   }
@@ -116,7 +127,7 @@ function Main() {
         <TabBar tab={tab} onChange={setTab} />
       </Animated.View>
 
-      <RideDetail id={openId} badges={badges} mapTheme={settings.mapTheme} onClose={() => { setOpenId(null); setBadges([]); }} />
+      <RideDetail id={openId} badges={badges} mapTheme={settings.mapTheme} onClose={() => { setOpenId(null); setBadges([]); adPause(); }} />
     </View>
   );
 }

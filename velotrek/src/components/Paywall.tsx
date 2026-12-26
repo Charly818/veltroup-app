@@ -8,7 +8,9 @@ import { LIFETIME, SUB_MONTHLY, SUB_YEARLY } from '../ads';
 import { buy, loadProducts, Prices, restore, useAdFree } from '../premium';
 import { C, num, R } from '../theme';
 
-const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const TERMS = Platform.OS === 'android'
+  ? 'https://play.google.com/about/play-terms/'
+  : 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const PRIVACY = 'https://charly818.github.io/veltroup/velotrek/privacy.html';
 
 export function Paywall({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -45,7 +47,7 @@ export function Paywall({ visible, onClose }: { visible: boolean; onClose: () =>
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView style={{ flex: 1, backgroundColor: C.bg }}
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 28 }}>
+        contentContainerStyle={{ padding: 20, paddingTop: 20 + (Platform.OS === 'android' ? insets.top : 0), paddingBottom: insets.bottom + 28 }}>
         <Pressable onPress={onClose} style={styles.close} hitSlop={10}>
           <Ionicons name="close" size={22} color={C.text} />
         </Pressable>

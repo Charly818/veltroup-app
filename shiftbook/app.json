@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shiftbook",
     "slug": "shiftbook",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -30,7 +30,7 @@
       "package": "com.ch4r1y.shiftbook",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon.png",
-        "backgroundColor": "#0B0C10"
+        "backgroundColor": "#14161D"
       }
     },
     "web": {
@@ -47,6 +47,42 @@
           "androidAppId": "ca-app-pub-3354814507685952~3896292524",
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
+      ],
+      "expo-app-intents",
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "MoneyWidget",
+              "displayName": "Shiftbook: гроші",
+              "description": "Залишок, доходи, витрати й бюджет за місяць",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              },
+              "android": {
+                "minWidth": 110,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            }
+          ],
+          "enableAndroid": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0C10"
+        }
       ]
     ],
     "owner": "ch4r1y",
@@ -54,6 +90,14 @@
       "eas": {
         "projectId": "698a660b-0dc1-4d86-85b0-01a8e504415c"
       }
-    }
+    },
+    "experiments": {
+      "inlineModules": {
+        "watchedDirectories": [
+          "app-intents"
+        ]
+      }
+    },
+    "scheme": "shiftbook"
   }
 }

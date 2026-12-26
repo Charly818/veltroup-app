@@ -1,34 +1,36 @@
 #!/bin/bash
-# Velotrek: start a ride with a fake GPS position, shoot the expanded and collapsed ride panel.
-tag=$1; pkg=$2
-tapText() { # tap the centre of the first node whose text/desc contains $1
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml logs/ui.xml >/dev/null 2>&1
-  b=$(python3 - "$1" <<'PY'
-import re,sys
-x=open('logs/ui.xml',encoding='utf-8').read()
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0)
-    if sys.argv[1] in n:
-        a=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-        if a:
-            x1,y1,x2,y2=map(int,a.groups()); print((x1+x2)//2,(y1+y2)//2); break
-PY
-)
-  [ -n "$b" ] && adb shell input tap $b && echo "tapped $1 at $b" || echo "no $1"
+# Velotrek: ride with fake GPS (5 m/s): in the app, minimised, with the screen off; then finish it and open the summary.
+tag=$1; pkg=$2; L="logs/$tag"
+shot() { adb exec-out screencap -p > "$L-$1.png"; }
+i=0
+ride() { # $1 = seconds
+  for _ in $(seq "$1"); do
+    i=$((i+1)); adb emu geo fix 30.5234 "$(awk "BEGIN{printf \"%.6f\", 50.4501+$i*0.000045}")" 120 10 10 >/dev/null; sleep 1
+  done
 }
-for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $pkg android.permission.$p 2>/dev/null; done
-adb emu geo fix 30.5234 50.4501
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$pkg" android.permission.$p; done
+# a system "app isn't responding" dialog (e.g. Pixel Launcher) would swallow the taps
+adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+adb shell am force-stop "$pkg"; adb logcat -c
+adb emu geo fix 30.5234 50.4501 120 10 0
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 20
-adb emu geo fix 30.5236 50.4503
-adb exec-out screencap -p > "logs/$tag-idle.png"
-read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
-adb shell input tap $((W*74/100)) $((H*77/100)); echo tap-start; sleep 9
-adb exec-out screencap -p > "logs/$tag-after-start.png"
-for i in 1 2 3 4 5 6; do adb emu geo fix 30.52$((36+i*3)) 50.45$((3+i)); sleep 1; done
-adb exec-out screencap -p > "logs/$tag-ride-expanded.png"
-adb shell input swipe $((W/2)) $((H*55/100)) $((W/2)) $((H*85/100)) 300; sleep 2
-adb exec-out screencap -p > "logs/$tag-ride-collapsed.png"
-adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*45/100)) 300; sleep 2
-adb exec-out screencap -p > "logs/$tag-ride-reexpanded.png"
-adb logcat -d | grep -nE "FATAL|AndroidRuntime" | head -20
-adb shell pidof "$pkg" > "logs/$tag-ride-pid.txt" || echo DEAD > "logs/$tag-ride-pid.txt"
+adb emu geo fix 30.5234 50.4501 120 10 0; sleep 3; shot 1-idle
+adb shell screenrecord --size 720x1600 --bit-rate 3000000 --time-limit 90 /sdcard/ride.mp4 & rec=$!
+sleep 2; adb shell input tap 865 1866; sleep 7
+ride 20; shot 2-ride
+adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell cmd statusbar expand-notifications; ride 15; shot 3-notification
+adb shell cmd statusbar collapse
+adb shell dumpsys activity services "$pkg" | grep -E "ServiceRecord|isForeground|foregroundServiceType|types=" > "$L-service.txt"
+ride 5
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; ride 6; shot 4-back
+wait $rec; adb pull /sdcard/ride.mp4 "$L-ride.mp4"
+adb shell input keyevent KEYCODE_SLEEP; ride 40; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; ride 5; shot 5-after-screen-off
+adb shell input swipe 540 1250 540 1700 300; ride 3; shot 6-collapsed
+adb shell input swipe 540 2250 540 1700 300; ride 3; shot 7-expanded
+adb shell input swipe 707 2140 707 2140 1800; sleep 15; shot 8-summary
+adb shell input swipe 540 1900 540 700 400; sleep 2; shot 9-summary-bottom
+adb shell input keyevent KEYCODE_BACK; sleep 2; shot 10-closed
+adb shell input tap 740 2230; sleep 3; shot 11-history
+for _ in 1 2 3; do adb shell input swipe 540 1900 540 500 300; sleep 1; done; shot 12-settings
+adb logcat -d > "$L-ride-logcat.txt"; grep -nE "FATAL|ReactNativeJS|LocationTask" "$L-ride-logcat.txt" | head -30
+adb shell pidof "$pkg" > "$L-ride-pid.txt" || echo DEAD > "$L-ride-pid.txt"

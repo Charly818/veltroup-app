@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EditTarget } from '../components/ShiftEditor';
 import { ShiftRow } from '../components/ShiftRow';
-import { Btn, Card, Field, Label, Segmented, tap } from '../components/ui';
+import { Btn, Card, Field, FormScroll, Label, Segmented, tap } from '../components/ui';
 import {
   addDays, addMonths, calcAll, currentAmount, currentUnitPrice, fmtClock, fmtDur, fmtMoney, hhmm, parseNum, startOfDay, startOfMonth, startOfWeek, totals, uid,
 } from '../model';
+import { adPause } from '../monetize';
 import { setState, upsertRate, useStore, useT } from '../store';
 import { C, num, RATE_COLORS } from '../theme';
 import { T } from '../i18n';
@@ -32,7 +33,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
   const tMonth = totals(shifts, calc, m0, addMonths(m0, 1));
   const recent = useMemo(() => [...shifts].sort((a, b) => b.start - a.start).slice(0, 5), [shifts]);
 
-  if (!rates.length) return <Welcome top={top} />;
+  if (!rates.length) return <Welcome top={top} bottom={bottom} />;
 
   const cur = settings.currency;
   const d = new Date(now);
@@ -47,7 +48,8 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
     const pay = (workedMs / 3600000) * (rate ? currentAmount(rate) : 0);
     live = { workedMs, pay, breakMin: Math.round((active.breakMs + breakNow) / 60000), rate, onBreak: !!active.breakStart };
   }
-  const timerRateId = active?.rateId ?? (shifts.length ? [...shifts].sort((a, b) => b.start - a.start)[0].rateId : null) ?? rates[0].id;
+  const lastRateId = shifts.length ? [...shifts].sort((a, b) => b.start - a.start)[0].rateId : null;
+  const timerRateId = active?.rateId ?? (lastRateId && rateById.has(lastRateId) ? lastRateId : rates[0].id);
   const pickRate = (id: string) => setState(s => (s.active ? { active: { ...s.active, rateId: id } } : {}));
   const chosenRate = active?.rateId ?? (pendingRate && rateById.has(pendingRate) ? pendingRate : timerRateId);
 
@@ -72,6 +74,7 @@ export function Today({ top, bottom, onEdit }: { top: number; bottom: number; on
       const sh = { id: uid(), start: a.start, end, breakMin: Math.round(breakMs / 60000), rateId: a.rateId, note: a.note, extra: 0 };
       return { active: null, shifts: [sh, ...s.shifts] };
     });
+    adPause();
   }
 
   const goalPct = settings.goal > 0 ? Math.min(1, tMonth.pay / settings.goal) : 0;
@@ -181,7 +184,7 @@ function Stat({ label, hours, pay, t, cur }: { label: string; hours: number; pay
   );
 }
 
-function Welcome({ top }: { top: number }) {
+function Welcome({ top, bottom }: { top: number; bottom: number }) {
   const t = useT();
   const { settings } = useStore();
   const [amount, setAmount] = useState('');
@@ -191,7 +194,7 @@ function Welcome({ top }: { top: number }) {
     upsertRate({ id: uid(), name: t.defaultRateName, color: RATE_COLORS[0], history: [{ from: '2000-01-01', amount: parseNum(amount) }] });
   }
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: top + 60, paddingHorizontal: 20, gap: 20 }} keyboardShouldPersistTaps="handled">
+    <FormScroll iosInsets contentContainerStyle={{ paddingTop: top + 60, paddingBottom: bottom + 24, paddingHorizontal: 20, gap: 20 }}>
       <View style={st.logo}><Ionicons name="time" size={44} color="#111" /></View>
       <Text style={[st.h1, { textAlign: 'center' }]}>{t.welcomeTitle}</Text>
       <Text style={st.welcomeText}>{t.welcomeText}</Text>
@@ -201,7 +204,7 @@ function Welcome({ top }: { top: number }) {
         <Segmented value={cur} onChange={setCur} options={CURRENCIES.map(c => ({ value: c, label: c }))} />
       </View>
       <Btn title={t.getStarted} onPress={go} icon="arrow-forward" />
-    </ScrollView>
+    </FormScroll>
   );
 }
 export { CURRENCIES };

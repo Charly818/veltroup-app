@@ -26,6 +26,7 @@ function setAdFree(v: boolean) {
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAdFree = () => useSyncExternalStore(subscribe, () => adFree);
+export const isAdFree = () => adFree;
 
 /** Кешоване значення з AsyncStorage (щоб не блимати рекламою на старті). */
 export const premiumCached: Promise<boolean> = AsyncStorage.getItem(KEY)
@@ -37,7 +38,7 @@ function showError(message?: string) {
   const now = Date.now();
   if (now - lastErrAt < 1500) return;
   lastErrAt = now;
-  Alert.alert('Не вдалося оформити підписку', message || 'Спробуй ще раз пізніше.');
+  Alert.alert('Не вдалося оформити покупку', message || 'Спробуй ще раз пізніше.');
 }
 const isCancel = (e: unknown) => (e as { code?: string })?.code === ErrorCode.UserCancelled;
 
@@ -47,10 +48,13 @@ async function refresh(): Promise<boolean | null> {
     const subs = await getActiveSubscriptions(SUBS);
     let life = false;
     if (ANDROID) {
-      const owned = ((await getAvailablePurchases().catch(() => [])) ?? []) as any[];
-      const p = owned.find(x => x.productId === LIFETIME && x.purchaseState !== 'pending');
-      if (p?.isAcknowledgedAndroid === false) finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
-      life = !!p;
+      const owned = ((await getAvailablePurchases()) ?? []) as any[];
+      const paid = owned.filter(x => ALL.includes(x.productId) && x.purchaseState !== 'pending');
+      // непідтверджену покупку Google скасовує через 3 дні
+      for (const p of paid) {
+        if (p.isAcknowledgedAndroid === false) finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
+      }
+      life = paid.some(x => x.productId === LIFETIME);
     }
     const active = life || subs.some(s => s.isActive && SUBS.includes(s.productId));
     setAdFree(active);
@@ -142,6 +146,6 @@ export async function restore() {
   } catch {}
   const active = await refresh();
   if (active) Alert.alert('Готово', 'Покупку відновлено, реклами більше не буде.');
-  else if (active === false) Alert.alert('Підписок не знайдено', 'На цьому Apple ID немає активної підписки без реклами.');
+  else if (active === false) Alert.alert('Покупок не знайдено', `У цьому акаунті ${ANDROID ? 'Google' : 'Apple'} немає активної покупки «Без реклами».`);
   else Alert.alert('Магазин недоступний', 'Спробуй пізніше.');
 }

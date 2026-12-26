@@ -138,6 +138,25 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   await apply(p, { [day()]: { r: 1565 }, [day(1)]: { r: 1565 } });
   ok('setup card shows when only the default resting energy exists', await p.locator('.onb').count() === 1);
 
+  // Natural pauses for the full-screen ad (Android only)
+  const pauses = (q) => q.evaluate(() => window.sent.filter((m) => m === 'pause').length);
+  p = await app(android);
+  await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
+  await p.click('#wBtn');
+  ok('no pause when the weight field is empty', await pauses(p) === 0);
+  await p.fill('#wIn', '80.5');
+  ok('no pause while typing', await pauses(p) === 0);
+  await p.click('#wBtn');
+  await p.waitForTimeout(50);
+  ok('saving a weight is a pause', await pauses(p) === 1 && (await saved(p)).wt[day()] === 80.5);
+  await p.evaluate((k) => dayCard(k), day());
+  await p.evaluate(() => document.querySelector('#dayBack').click());
+  ok('closing the day card is a pause', await pauses(p) === 2);
+  p = await app();
+  await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
+  await p.fill('#wIn', '80.5'); await p.click('#wBtn'); await p.waitForTimeout(50);
+  ok('iOS reports no pauses', await pauses(p) === 0);
+
   await browser.close();
   console.log(failed ? `${failed} failed` : 'all passed');
   process.exit(failed ? 1 : 0);

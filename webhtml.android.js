@@ -48,6 +48,18 @@ const SWAPS = [
 // The tip page sells App Store purchases and promises "no ads", so Android has no way into it.
 const HIDE_TIPS = '<style>#toFund{display:none!important}</style>';
 
+// Tells the app about natural pauses, where a full-screen ad may appear: a weight or a gym record
+// was really saved, or the day card was closed. Nothing is reported while the user is filling something in.
+const PAUSES = `<script>
+document.addEventListener('click',function(e){
+  var id=e.target&&e.target.id,say=function(){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage('pause')};
+  if(id==='dayBack'){say();return}
+  if(id!=='wBtn'&&id!=='rSave')return;
+  var was=JSON.stringify([S.wt,S.rec]);
+  setTimeout(function(){if(JSON.stringify([S.wt,S.rec])!==was)say()},0);
+},true);
+</script>`;
+
 let html = HTML;
 for (const [a, b] of SWAPS) html = html.split(a).join(b);
-export default html.replace('</head>', HIDE_TIPS + '</head>');
+export default html.replace('</head>', () => HIDE_TIPS + PAUSES + '</head>');
