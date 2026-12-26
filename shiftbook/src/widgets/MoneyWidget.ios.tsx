@@ -6,6 +6,8 @@ export type MoneyWidgetProps = {
   title: string; month: string; left: string; leftNeg: boolean; leftLabel: string;
   spentLabel: string; spent: string; incomeLabel: string; income: string;
   budget: number; budgetText: string; empty: boolean;
+  /** not empty = the widget needs Pro: the button text */
+  lock: string;
 };
 
 // Runs in the widget runtime: no imports from the app, no hooks, constants inline.
@@ -57,5 +59,5 @@ const MoneyWidget = (p: MoneyWidgetProps, env: { widgetFamily?: string }) => {
 };
 
 export default createWidget<MoneyWidgetProps>('MoneyWidget', MoneyWidget as any, {
-  title: 'Shiftbook', month: '', left: '—', leftNeg: false, leftLabel: '', spentLabel: '', spent: '', incomeLabel: '', income: '', budget: -1, budgetText: '', empty: true,
+  title: 'Shiftbook', month: '', left: '—', leftNeg: false, leftLabel: '', spentLabel: '', spent: '', incomeLabel: '', income: '', budget: -1, budgetText: '', empty: true, lock: '',
 });

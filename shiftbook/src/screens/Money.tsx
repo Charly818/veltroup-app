@@ -3,10 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { onImported, takeImportCount } from '../autoCapture';
 import { AutoSheet, CatIcon, catName, CatsSheet, ImportSheet, daysUntil, SubsSheet, TxnEditor, TxnTarget, whenLabel } from '../components/MoneySheets';
-import { Card, Segmented, tap } from '../components/ui';
+import { Card, ProTag, Segmented, tap } from '../components/ui';
 import { exportOpsCsv } from '../export';
 import { addMonths, calcAll, dayKey, fmtMoney, hhmm, startOfMonth, totals } from '../model';
 import { Category, normMerchant, Txn } from '../money';
+import { openPaywall } from '../monetize';
+import { useAutomation } from '../pro';
 import { updateSettings, useStore, useT } from '../store';
 import { curSymbol } from '../fx';
 import { C, num } from '../theme';
@@ -18,6 +20,7 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
   const t = useT();
   const { txns, cats, subs, shifts, rates, settings } = useStore();
   const cur = settings.currency;
+  const open = useAutomation();
   const [anchor, setAnchor] = useState(Date.now());
   const [view, setView] = useState<View3>('cats');
   const [filter, setFilter] = useState<Filter>({});
@@ -150,8 +153,8 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
         <View style={st.quick}>
           <Quick icon="pricetags-outline" label={t.cats} onPress={() => setSheet('cats')} />
           <Quick icon="repeat-outline" label={t.subsShort} onPress={() => setSheet('subs')} />
-          <Quick icon="document-text-outline" label={t.stmtShort} onPress={() => setSheet('import')} />
-          <Quick icon={Platform.OS === 'android' ? 'notifications-outline' : 'logo-apple'} label={t.autoShort} onPress={() => setSheet('auto')} dot={!hasAuto} />
+          <Quick icon="document-text-outline" label={t.stmtShort} onPress={() => (open ? setSheet('import') : openPaywall())} pro={!open} />
+          <Quick icon={Platform.OS === 'android' ? 'notifications-outline' : 'logo-apple'} label={t.autoShort} onPress={() => (open ? setSheet('auto') : openPaywall())} dot={open && !hasAuto} pro={!open} />
         </View>
 
         {upcoming.length > 0 && (
@@ -169,11 +172,14 @@ export function Money({ top, bottom }: { top: number; bottom: number }) {
         )}
 
         {!hasAuto && !settings.autoCardHidden && (
-          <Pressable onPress={() => { tap(); setSheet('auto'); }}>
+          <Pressable onPress={() => { tap(); if (open) setSheet('auto'); else openPaywall(); }}>
             <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
               <View style={st.autoIcon}><Ionicons name={Platform.OS === 'android' ? 'notifications' : 'logo-apple'} size={22} color="#111" /></View>
               <View style={{ flex: 1 }}>
-                <Text style={st.lineT}>{t.autoTitle}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={st.lineT}>{t.autoTitle}</Text>
+                  {!open && <ProTag />}
+                </View>
                 <Text style={st.lineS2}>{Platform.OS === 'android' ? t.anHint : t.apHint}</Text>
               </View>
               <Pressable hitSlop={12} onPress={() => { tap(); updateSettings({ autoCardHidden: true }); }}>
@@ -313,11 +319,12 @@ const Mini = ({ label, value, color }: { label: string; value: string; color?: s
     <Text style={[st.miniV, num, color ? { color } : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
   </View>
 );
-const Quick = ({ icon, label, onPress, dot }: { icon: string; label: string; onPress: () => void; dot?: boolean }) => (
+const Quick = ({ icon, label, onPress, dot, pro }: { icon: string; label: string; onPress: () => void; dot?: boolean; pro?: boolean }) => (
   <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => [st.qBtn, { opacity: pressed ? 0.7 : 1 }]}>
     <Ionicons name={icon as any} size={20} color={C.accent} />
     <Text style={st.qT} numberOfLines={1}>{label}</Text>
     {dot && <View style={st.qDot} />}
+    {pro && <View style={st.qPro}><ProTag /></View>}
   </Pressable>
 );
 const Empty = ({ t }: { t: ReturnType<typeof useT> }) => (
@@ -351,6 +358,7 @@ const st = StyleSheet.create({
   qBtn: { flex: 1, alignItems: 'center', gap: 6, backgroundColor: C.card, borderRadius: 16, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   qT: { color: C.text, fontSize: 12, fontWeight: '600' },
   qDot: { position: 'absolute', top: 8, right: 12, width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent },
+  qPro: { position: 'absolute', top: 5, right: 5 },
   cardH: { color: C.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   autoIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11 },

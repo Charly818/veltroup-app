@@ -6,6 +6,8 @@ export type MoneyWidgetProps = {
   title: string; month: string; left: string; leftNeg: boolean; leftLabel: string;
   spentLabel: string; spent: string; incomeLabel: string; income: string;
   budget: number; budgetText: string; empty: boolean;
+  /** not empty = the widget needs Pro: the button text */
+  lock: string;
 };
 
 // Runs in the widget runtime (Glance): no imports from the app, no hooks, constants inline.
@@ -17,6 +19,16 @@ const MoneyWidget = (p: MoneyWidgetProps) => {
   const red = '#FF5A6A';
   const amber = '#FFB547';
   const white = '#F4F5F7';
+  if (p.lock) {
+    return (
+      <Column horizontalAlignment="center" verticalArrangement="center"
+        modifiers={[fillMaxSize(), background(bg), cornerRadius(24), paddingAll(12), openURL('shiftbook://pro')]}>
+        <Text color={white} maxLines={1} style={{ fontSize: 17, fontWeight: '800', textAlign: 'center' }}>Shiftbook Pro</Text>
+        <Spacer modifiers={[height(6)]} />
+        <Text color={amber} maxLines={1} style={{ fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{p.lock}</Text>
+      </Column>
+    );
+  }
   return (
     <Column horizontalAlignment="center" verticalArrangement="center"
       modifiers={[fillMaxSize(), background(bg), cornerRadius(24), paddingAll(12), openURL('shiftbook://money')]}>
@@ -42,5 +54,5 @@ const MoneyWidget = (p: MoneyWidgetProps) => {
 };
 
 export default createWidget<MoneyWidgetProps>('MoneyWidget', MoneyWidget as any, {
-  title: 'Shiftbook', month: '', left: '—', leftNeg: false, leftLabel: '', spentLabel: '', spent: '', incomeLabel: '', income: '', budget: -1, budgetText: '', empty: true,
+  title: 'Shiftbook', month: '', left: '—', leftNeg: false, leftLabel: '', spentLabel: '', spent: '', incomeLabel: '', income: '', budget: -1, budgetText: '', empty: true, lock: '',
 });

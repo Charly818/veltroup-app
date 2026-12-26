@@ -18,6 +18,8 @@ export type Settings = {
   budget: number; moneyShifts: boolean; autoCardHidden?: boolean;
   /** piecework shifts: show units instead of hours in the calendar and shift lists */
   unitsView: boolean;
+  /** Android: used automation before it became a part of Pro, so it stays free. Decided once, on the first start of 1.2.0. */
+  autoFree?: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   currency: '₴', lang: 'auto', otEnabled: false, otAfter: 8, otMult: 1.5,

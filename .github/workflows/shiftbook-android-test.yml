@@ -1,10 +1,11 @@
 name: Shiftbook Android test
-# Installs the Shiftbook AAB named in ci/shiftbook-test.txt on an emulator and walks through the main screens.
+# ci/shiftbook-test.txt: line 1 = release tag of the AAB, line 2 = script (shiftbook-test.sh, shiftbook-pro-test.sh or shiftbook-widget-test.sh),
+# line 3 = release tag of an older AAB for the update checks (only for shiftbook-pro-test.sh).
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-15i82t]
-    paths: ['ci/shiftbook-test.txt', 'ci/shiftbook-test.sh', '.github/workflows/shiftbook-android-test.yml']
+    branches: [claude/project-thread-15i82t, claude/project-thread-ehr0n6]
+    paths: ['ci/shiftbook-test.txt', 'ci/shiftbook-test.sh', 'ci/shiftbook-pro-test.sh', '.github/workflows/shiftbook-android-test.yml']
 permissions:
   contents: write
 jobs:
@@ -26,12 +27,16 @@ jobs:
       - name: Download AAB and make a universal APK
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          tag=$(head -1 ci/shiftbook-test.txt)
           curl -sL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
           keytool -genkeypair -keystore dbg.jks -storepass android -keypass android -alias dbg -keyalg RSA -dname CN=dbg -validity 100
-          gh release download "$tag" --repo ${{ github.repository }} --pattern '*.aab' --output app.aab
-          java -jar bundletool.jar build-apks --bundle=app.aab --output=app.apks --mode=universal --ks=dbg.jks --ks-pass=pass:android --ks-key-alias=dbg --key-pass=pass:android
-          unzip -o -q app.apks universal.apk
+          apk() { # release tag, output apk; both apps get the same key, so one can update the other
+            rm -rf app.aab app.apks universal.apk
+            gh release download "$1" --repo ${{ github.repository }} --pattern '*.aab' --output app.aab
+            java -jar bundletool.jar build-apks --bundle=app.aab --output=app.apks --mode=universal --ks=dbg.jks --ks-pass=pass:android --ks-key-alias=dbg --key-pass=pass:android
+            unzip -o -q app.apks universal.apk; [ "$2" = universal.apk ] || mv universal.apk "$2"
+          }
+          old=$(sed -n 3p ci/shiftbook-test.txt); [ -z "$old" ] || apk "$old" old.apk
+          apk "$(sed -n 1p ci/shiftbook-test.txt)" universal.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -40,7 +45,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash ci/shiftbook-test.sh ${{ matrix.api }}
+          script: bash ci/$(sed -n 2p ci/shiftbook-test.txt) ${{ matrix.api }}
       - name: Publish screenshots and logs
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

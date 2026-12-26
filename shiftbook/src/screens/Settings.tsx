@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Card, confirm, FormScroll, Label, Row, Segmented, Sep, tap } from '../components/ui';
 import { exportCsv, exportOpsCsv } from '../export';
@@ -7,7 +7,9 @@ import { setState, updateSettings, useStore, useT } from '../store';
 import { C, num } from '../theme';
 import { CURRENCIES } from './Today';
 import Constants from 'expo-constants';
-import { MONETIZED, Paywall, useAdFree } from '../monetize';
+import { BankNotifs } from '../autoCapture';
+import { MONETIZED, openPaywall, usePro } from '../monetize';
+import { useAutomation } from '../pro';
 
 export function NumInput({ value, onChange, suffix }: { value: number; onChange: (n: number) => void; suffix?: string }) {
   const [txt, setTxt] = useState(String(value).replace('.', ','));
@@ -28,20 +30,20 @@ export function NumInput({ value, onChange, suffix }: { value: number; onChange:
   );
 }
 
-function NoAds() {
+function Pro() {
   const t = useT();
-  const adFree = useAdFree();
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const pro = usePro();
+  const open = useAutomation();
   if (!MONETIZED) return null;
   return (
-    <View>
-      <Card style={{ padding: 0 }}>
-        {adFree ? <Row label={t.adFreeOn}><Text style={{ color: C.money, fontWeight: '700' }}>✓</Text></Row>
-          : <Row label={t.removeAds} onPress={() => setOpen(true)}><Text style={{ color: C.accent, fontWeight: '700' }}>›</Text></Row>}
-      </Card>
-      <Paywall visible={open} onClose={close} />
-    </View>
+    <Card style={{ padding: 0 }}>
+      {pro ? <Row label="Shiftbook Pro"><Text style={{ color: C.money, fontWeight: '700' }}>{t.proActive}</Text></Row>
+        : <Row label="Shiftbook Pro" sub={t.proRow} onPress={openPaywall}><Text style={{ color: C.accent, fontWeight: '700' }}>›</Text></Row>}
+      {!open && BankNotifs.isEnabled() && <>
+        <Sep />
+        <Row label={t.proPaused} sub={t.proPausedS} onPress={BankNotifs.openSettings} />
+      </>}
+    </Card>
   );
 }
 
@@ -54,7 +56,7 @@ export function Settings({ top, bottom }: { top: number; bottom: number }) {
   return (
     <FormScroll iosInsets contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 16, gap: 18 }}>
       <Text style={st.h1}>{t.settings}</Text>
-      <NoAds />
+      <Pro />
 
       <View style={{ gap: 10 }}>
         <Label>{t.currency}</Label>

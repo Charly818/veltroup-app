@@ -39,6 +39,9 @@ export const Card = ({ children, style }: { children: ReactNode; style?: StylePr
   <View style={[s.card, style]}>{children}</View>
 );
 
+/** Marks a feature that needs Shiftbook Pro. */
+export const ProTag = () => <Text style={s.pro}>PRO</Text>;
+
 export const Label = ({ children }: { children: ReactNode }) => <Text style={s.label}>{children}</Text>;
 
 export function Btn({ title, onPress, icon, kind = 'primary', color, style, small }: {
@@ -199,6 +202,7 @@ export const s = StyleSheet.create({
   askBox: { backgroundColor: C.card, borderRadius: 20, padding: 20, gap: 18, width: '100%', maxWidth: 360 },
   askT: { color: C.text, fontSize: 17, fontWeight: '600', textAlign: 'center', lineHeight: 23 },
   card: { backgroundColor: C.card, borderRadius: R.lg, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  pro: { color: '#111', backgroundColor: C.accent, fontSize: 9, fontWeight: '800', letterSpacing: 0.4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5, overflow: 'hidden' },
   label: { color: C.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: R.md, paddingHorizontal: 18 },
   btnSmall: { height: 40, borderRadius: 12, paddingHorizontal: 14 },

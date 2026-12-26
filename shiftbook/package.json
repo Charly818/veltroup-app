@@ -24,6 +24,7 @@
     "expo-iap": "^6.7.3",
     "expo-linear-gradient": "~58.0.4",
     "expo-localization": "~58.0.5",
+    "expo-print": "~58.0.9",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",

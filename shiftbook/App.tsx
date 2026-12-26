@@ -5,12 +5,13 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditTarget, ShiftEditor } from './src/components/ShiftEditor';
 import { ConfirmHost, tap } from './src/components/ui';
-import { AdBanner, initMonetization } from './src/monetize';
+import { AdBanner, initMonetization, loadPro, MONETIZED, openPaywall, PaywallHost, toggleTestPro } from './src/monetize';
 import { Journal } from './src/screens/Journal';
 import { Money } from './src/screens/Money';
-import { useAutoCapture, useBankNotifications } from './src/autoCapture';
+import { BankNotifs, useAutoCapture, useBankNotifications } from './src/autoCapture';
 import { useWidgetSync } from './src/widgets/sync';
 import { Rates } from './src/screens/Rates';
+import { automationOpen } from './src/pro';
 import { Settings } from './src/screens/Settings';
 import { Today } from './src/screens/Today';
 import { load, postSubs, useStore, useT } from './src/store';
@@ -37,10 +38,19 @@ function Main() {
   const [edit, setEdit] = useState<EditTarget>(null);
   const [adH, setAdH] = useState(0);
   const onAdH = useCallback((h: number) => setAdH(h), []);
-  useEffect(() => { load(); initMonetization(); }, []);
-  // home screen widget opens shiftbook://money
   useEffect(() => {
-    const open = (url?: string | null) => { if (url && /^shiftbook:\/\/\/?money/.test(url)) setTab('money'); };
+    // the saved Pro state first: the journal must not open with locked features for a buyer
+    loadPro().then(() => load(MONETIZED ? () => BankNotifs.isEnabled() || BankNotifs.widgetCount('MoneyWidget') > 0 : undefined));
+    initMonetization();
+  }, []);
+  // the home screen widget opens shiftbook://money, or shiftbook://pro while it is locked
+  useEffect(() => {
+    const open = (url?: string | null) => {
+      const to = url?.match(/^shiftbook:\/\/\/?([\w-]+)/)?.[1];
+      if (to === 'money' || to === 'pro') setTab('money');
+      if (to === 'pro' && !automationOpen()) openPaywall();
+      if (to === 'test-pro') toggleTestPro();
+    };
     Linking.getInitialURL().then(open).catch(() => {});
     const sub = Linking.addEventListener('url', e => open(e.url));
     return () => sub.remove();
@@ -80,6 +90,7 @@ function Main() {
       )}
       <AutoCapture />
       <ShiftEditor target={edit} onClose={() => setEdit(null)} />
+      <PaywallHost />
       <ConfirmHost />
     </View>
   );
