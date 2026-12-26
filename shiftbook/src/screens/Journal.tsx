@@ -98,7 +98,8 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
           <View style={st.miniRow}>
             <Mini label={t.shifts} value={String(tot.count)} />
             <Mini label={t.overtime} value={fmtDur(tot.otHours, t.hoursShort, t.minShort)} />
-            <Mini label={t.avgPerHour} value={tot.hours ? fmtMoney(tot.pay / tot.hours, cur) : '—'} />
+            {tot.units > 0 ? <Mini label={t.unitsTotal} value={String(Math.round(tot.units * 100) / 100)} />
+              : <Mini label={t.avgPerHour} value={tot.hours ? fmtMoney(tot.pay / tot.hours, cur) : '—'} />}
           </View>
         </Card>
 
@@ -164,22 +165,25 @@ function MonthGrid({ from, byDay, sel, onSel, t }: {
   return (
     <Card style={{ padding: 12 }}>
       <View style={st.gridRow}>{t.weekdays.map(w => <Text key={w} style={st.wd}>{w}</Text>)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {cells.map((d, i) => {
-          if (!d) return <View key={i} style={st.cell} />;
-          const k = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
-          const v = byDay.get(k);
-          const a = v ? 0.25 + 0.75 * (v.hours / max) : 0;
-          return (
-            <Pressable key={i} style={st.cell} onPress={() => { tap(); onSel(k); }}>
-              <View style={[st.cellIn, v && { backgroundColor: `rgba(61,220,151,${a * 0.55})` }, sel === k && { borderColor: C.accent }, k === today && !v && { borderColor: C.dim }]}>
-                <Text style={[st.cellD, v && { color: C.text, fontWeight: '800' }]}>{d}</Text>
-                {v ? <Text style={[st.cellH, num]}>{(Math.round(v.hours * 10) / 10).toString().replace('.', ',')}</Text> : null}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+      {Array.from({ length: cells.length / 7 }, (_, w) => (
+        <View key={w} style={{ flexDirection: 'row' }}>
+          {cells.slice(w * 7, w * 7 + 7).map((d, j) => {
+            const i = w * 7 + j;
+            if (!d) return <View key={i} style={st.cell} />;
+            const k = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
+            const v = byDay.get(k);
+            const a = v ? 0.25 + 0.75 * (v.hours / max) : 0;
+            return (
+              <Pressable key={i} style={st.cell} onPress={() => { tap(); onSel(k); }}>
+                <View style={[st.cellIn, v && { backgroundColor: `rgba(61,220,151,${a * 0.55})` }, sel === k && { borderColor: C.accent }, k === today && !v && { borderColor: C.dim }]}>
+                  <Text style={[st.cellD, v && { color: C.text, fontWeight: '800' }]}>{d}</Text>
+                  {v ? <Text style={[st.cellH, num]}>{(Math.round(v.hours * 10) / 10).toString().replace('.', ',')}</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </Card>
   );
 }
@@ -217,7 +221,7 @@ const st = StyleSheet.create({
   miniV: { color: C.text, fontSize: 15, fontWeight: '700', marginTop: 2 },
   gridRow: { flexDirection: 'row' },
   wd: { flex: 1, textAlign: 'center', color: C.muted, fontSize: 12, fontWeight: '600', marginBottom: 6 },
-  cell: { width: `${100 / 7}%`, aspectRatio: 1, padding: 2 },
+  cell: { flex: 1, aspectRatio: 1, padding: 2 },
   cellIn: { flex: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
   cellD: { color: C.muted, fontSize: 14 },
   cellH: { color: C.money, fontSize: 10, fontWeight: '700' },

@@ -2,7 +2,7 @@
   "expo": {
     "name": "VeltroUp",
     "slug": "veltroup",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,25 +11,71 @@
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "plugins": [
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "VeltroUp читає енергію, харчування, тренування та вагу, щоб показати ваш баланс калорій.",
-          "NSHealthUpdateUsageDescription": "VeltroUp не записує дані в Health. Дозвіл потрібен лише для сумісності з HealthKit.",
+          "NSHealthShareUsageDescription": "VeltroUp reads your energy, nutrition, workouts and weight to show your calorie balance.",
+          "NSHealthUpdateUsageDescription": "VeltroUp does not write to Health. This permission is only needed for HealthKit compatibility.",
           "background": false
         }
       ],
       "expo-status-bar",
-      "expo-iap"
+      "expo-iap",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3354814507685952~3455282705",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#242329"
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "67a90637-d6f2-4b9e-8c5e-112a8393a257"
       }
     },
-    "owner": "ch4r1y"
+    "owner": "ch4r1y",
+    "android": {
+      "package": "com.veltroup.tracker",
+      "adaptiveIcon": {
+        "foregroundImage": "./icon.png",
+        "backgroundColor": "#242329"
+      },
+      "permissions": [
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_BASAL_METABOLIC_RATE",
+        "android.permission.health.READ_TOTAL_CALORIES_BURNED",
+        "android.permission.health.READ_NUTRITION",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_EXERCISE"
+      ]
+    },
+    "locales": {
+      "uk": "./locales/uk.json"
+    }
   }
 }

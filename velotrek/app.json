@@ -1,0 +1,92 @@
+{
+  "expo": {
+    "name": "Velotrek",
+    "slug": "velotrek",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0B0D",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ch4r1y.velotrek",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#070809",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "package": "com.ch4r1y.velotrek"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "Velotrek використовує GPS, щоб записувати маршрут, швидкість і дистанцію поїздки.",
+          "locationAlwaysAndWhenInUsePermission": "Дозвольте «Завжди», щоб поїздка записувалася, навіть коли екран заблоковано."
+        }
+      ],
+      "expo-font",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "iosAppId": "ca-app-pub-5635871205239245~2341073240",
+          "androidAppId": "ca-app-pub-3354814507685952~5067747276",
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork"
+          ],
+          "userTrackingUsageDescription": "Дозвіл допомагає показувати менш набридливу й доречнішу рекламу. Твій маршрут і поїздки нікуди не передаються."
+        }
+      ],
+      "expo-iap",
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Дозвіл допомагає показувати менш набридливу й доречнішу рекламу. Твій маршрут і поїздки нікуди не передаються."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#060708"
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.ch4r1y.velotrek.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.ch4r1y.velotrek",
+          "frequentUpdates": true,
+          "widgets": []
+        }
+      ]
+    ],
+    "owner": "ch4r1y",
+    "extra": {
+      "eas": {
+        "projectId": "a63bfd84-8af6-4587-9bde-5ea37086982f"
+      }
+    }
+  }
+}

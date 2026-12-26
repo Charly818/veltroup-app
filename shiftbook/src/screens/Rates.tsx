@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Btn, Card, confirm, DateTimeField, Field, Label, Sheet, tap } from '../components/ui';
-import { currentAmount, dayKey, fmtMoney, parseNum, Rate, uid } from '../model';
+import { currentAmount, currentUnitPrice, dayKey, fmtMoney, parseNum, Rate, uid } from '../model';
 import { deleteRate, upsertRate, useStore, useT } from '../store';
 import { C, num, RATE_COLORS } from '../theme';
 
@@ -27,14 +27,17 @@ export function Rates({ top, bottom }: { top: number; bottom: number }) {
                   <Text style={st.name}>{r.name}</Text>
                   <Text style={st.sub}>{t.shifts}: {used(r.id)}</Text>
                 </View>
-                <Text style={[st.amt, num]}>{fmtMoney(currentAmount(r), cur)}<Text style={st.ph}>{t.perHour}</Text></Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  {(currentAmount(r) > 0 || !currentUnitPrice(r)) && <Text style={[st.amt, num]}>{fmtMoney(currentAmount(r), cur)}<Text style={st.ph}>{t.perHour}</Text></Text>}
+                  {currentUnitPrice(r) > 0 && <Text style={[st.amt, num, currentAmount(r) > 0 && { fontSize: 15 }]}>{fmtMoney(currentUnitPrice(r), cur)}<Text style={st.ph}>/{r.unit || t.unitPh}</Text></Text>}
+                </View>
                 <Ionicons name="chevron-forward" size={18} color={C.dim} />
               </View>
               {hist.length > 1 && (
                 <View style={st.histBox}>
                   {hist.slice(0, 3).map((h, i) => (
                     <Text key={h.from + i} style={[st.histT, num]}>
-                      {i === 0 ? '● ' : '○ '}{fmtMoney(h.amount, cur)}{h.from > '2000-01-01' ? ` ${t.since} ${fmtDate(h.from)}` : ''}
+                      {i === 0 ? '● ' : '○ '}{fmtMoney(h.amount, cur)}{t.perHour}{h.unitPrice ? ` · ${fmtMoney(h.unitPrice, cur)}/${r.unit || t.unitPh}` : ''}{h.from > '2000-01-01' ? ` ${t.since} ${fmtDate(h.from)}` : ''}
                     </Text>
                   ))}
                 </View>
@@ -58,6 +61,9 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
   const [name, setName] = useState('');
   const [color, setColor] = useState(RATE_COLORS[0]);
   const [amount, setAmount] = useState('');
+  const [unit, setUnit] = useState('');
+  const [uPrice, setUPrice] = useState('');
+  const [newUnitP, setNewUnitP] = useState('');
   const [hist, setHist] = useState<Rate['history']>([]);
   const [newAmt, setNewAmt] = useState('');
   const [newFrom, setNewFrom] = useState(Date.now());
@@ -66,37 +72,39 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
   useEffect(() => {
     if (!target) return;
     if (target === 'new') {
-      setName(''); setColor(RATE_COLORS[rates.length % RATE_COLORS.length]); setAmount(''); setHist([]);
+      setName(''); setColor(RATE_COLORS[rates.length % RATE_COLORS.length]); setAmount(''); setHist([]); setUnit(''); setUPrice('');
     } else {
       setName(target.name); setColor(target.color); setHist(target.history); setAmount(String(currentAmount(target)));
+      setUnit(target.unit ?? ''); setUPrice(currentUnitPrice(target) ? String(currentUnitPrice(target)) : '');
     }
-    setNewAmt(''); setNewFrom(Date.now());
+    setNewAmt(''); setNewUnitP(''); setNewFrom(Date.now());
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function save() {
     if (!target) return;
     const nm = name.trim() || t.defaultRateName;
     if (target === 'new') {
-      upsertRate({ id: uid(), name: nm, color, history: [{ from: '2000-01-01', amount: parseNum(amount) }] });
+      upsertRate({ id: uid(), name: nm, color, unit: unit.trim() || undefined, history: [{ from: '2000-01-01', amount: parseNum(amount), unitPrice: parseNum(uPrice) }] });
     } else {
       // editing the current amount fixes the latest step in place (correction, not a change over time)
       const sorted = [...hist].sort((a, b) => a.from.localeCompare(b.from));
       const today = dayKey(Date.now());
       let idx = -1; sorted.forEach((h, i) => { if (h.from <= today) idx = i; });
       if (idx < 0) idx = 0;
-      if (sorted[idx]) sorted[idx] = { ...sorted[idx], amount: parseNum(amount) };
-      upsertRate({ ...target, name: nm, color, history: sorted });
+      if (sorted[idx]) sorted[idx] = { ...sorted[idx], amount: parseNum(amount), unitPrice: parseNum(uPrice) };
+      upsertRate({ ...target, name: nm, color, unit: unit.trim() || undefined, history: sorted });
     }
     onClose();
   }
 
   function applyChange() {
     const k = dayKey(newFrom);
-    const h = [...hist.filter(x => x.from !== k), { from: k, amount: parseNum(newAmt) }].sort((a, b) => a.from.localeCompare(b.from));
+    const step = { from: k, amount: newAmt.trim() ? parseNum(newAmt) : parseNum(amount), unitPrice: newUnitP.trim() ? parseNum(newUnitP) : parseNum(uPrice) };
+    const h = [...hist.filter(x => x.from !== k), step].sort((a, b) => a.from.localeCompare(b.from));
     setHist(h);
     const today = dayKey(Date.now());
-    let a = h[0].amount; for (const x of h) if (x.from <= today) a = x.amount;
-    setAmount(String(a)); setNewAmt('');
+    let cur0 = h[0]; for (const x of h) if (x.from <= today) cur0 = x;
+    setAmount(String(cur0.amount)); setUPrice(cur0.unitPrice ? String(cur0.unitPrice) : ''); setNewAmt(''); setNewUnitP('');
   }
 
   const sortedDesc = [...hist].sort((a, b) => b.from.localeCompare(a.from));
@@ -105,6 +113,11 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
     <Sheet visible={!!target} title={isNew ? t.newRate : t.editRate} onClose={onClose} onSave={save} saveLabel={t.save} cancelLabel={t.cancel}>
       <Field label={t.rateName} value={name} onChangeText={setName} placeholder={t.defaultRateName} />
       <Field label={t.rateAmount} value={amount} onChangeText={setAmount} numeric placeholder="0" suffix={`${cur}${t.perHour}`} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><Field label={t.unitName} value={unit} onChangeText={setUnit} placeholder={t.unitPh} /></View>
+        <View style={{ flex: 1.4 }}><Field label={t.unitPrice} value={uPrice} onChangeText={setUPrice} numeric placeholder="0" suffix={`${cur}/${unit.trim() || t.unitPh}`} /></View>
+      </View>
+      <Text style={st.hintSmall}>{t.unitHint}</Text>
       <View style={{ gap: 6 }}>
         <Text style={st.lbl}>{t.color}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -117,7 +130,8 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
         <>
           <Card style={{ gap: 10, marginTop: 6 }}>
             <Text style={st.secT}>{t.changeRate}</Text>
-            <Field label={t.newAmount} value={newAmt} onChangeText={setNewAmt} numeric placeholder="0" suffix={`${cur}${t.perHour}`} />
+            <Field label={t.newAmount} value={newAmt} onChangeText={setNewAmt} numeric placeholder={amount || '0'} suffix={`${cur}${t.perHour}`} />
+            <Field label={t.newUnitPrice} value={newUnitP} onChangeText={setNewUnitP} numeric placeholder={uPrice || '0'} suffix={`${cur}/${unit.trim() || t.unitPh}`} />
             <DateTimeField label={t.effectiveFrom} mode="date" value={newFrom} onChange={setNewFrom} />
             <Btn small title={t.apply} icon="checkmark" onPress={applyChange} />
           </Card>
@@ -126,7 +140,7 @@ function RateEditor({ target, onClose }: { target: Rate | 'new' | null; onClose:
             <Card style={{ padding: 0 }}>
               {sortedDesc.map((h, i) => (
                 <View key={h.from} style={[st.histRow, i > 0 && st.histSep]}>
-                  <Text style={[st.histAmt, num]}>{fmtMoney(h.amount, cur)}{t.perHour}</Text>
+                  <Text style={[st.histAmt, num]}>{fmtMoney(h.amount, cur)}{t.perHour}{h.unitPrice ? ` · ${fmtMoney(h.unitPrice, cur)}/${unit.trim() || t.unitPh}` : ''}</Text>
                   <Text style={[st.histDate, num]}>{h.from <= '2000-01-01' ? '' : `${t.since} ${fmtDate(h.from)}`}</Text>
                   {sortedDesc.length > 1 && (
                     <Pressable hitSlop={10} onPress={() => setHist(hist.filter(x => x.from !== h.from))}>
@@ -158,6 +172,7 @@ const st = StyleSheet.create({
   histBox: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border, paddingTop: 8, gap: 3, marginLeft: 26 },
   histT: { color: C.muted, fontSize: 13 },
   lbl: { color: C.muted, fontSize: 13, marginLeft: 4 },
+  hintSmall: { color: C.muted, fontSize: 13, marginTop: -6, marginLeft: 4, lineHeight: 18 },
   colorDot: { width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: 'transparent' },
   colorOn: { borderColor: C.text },
   secT: { color: C.text, fontSize: 16, fontWeight: '700' },
