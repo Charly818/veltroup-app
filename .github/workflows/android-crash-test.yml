@@ -2,7 +2,7 @@ name: Android launch test
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-ff7d5a]
+    branches: [claude/project-thread-ff7d5a, claude/project-thread-krg7mc]
     paths: ['ci/crash-test.txt', '.github/workflows/android-crash-test.yml']
 permissions:
   contents: write
