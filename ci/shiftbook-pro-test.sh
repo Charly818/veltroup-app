@@ -29,12 +29,13 @@ q=$(xy "Read all apps"); [ -n "$q" ] && adb shell input tap 905 $(echo $q | awk 
 tapt "Log"; tapt "PDF"; sleep 8; shot p07-pdf-share
 adb shell "ls -la /data/data/$P/cache/*.pdf" | tee -a "$LOG"
 for f in $(adb shell "ls /data/data/$P/cache/ | grep pdf" | tr -d '\r'); do adb pull "/data/data/$P/cache/$f" "logs/$API-$f"; done
+adb unroot; sleep 4; adb wait-for-device # root is only for reading the PDF; notifications posted by root are refused
 back
 tapt "Settings"; shot p08-settings-pro; has "Active"
 
 say "3. Pro ends: payments wait and are filed when Pro is back"
 link test-pro; tapt "Settings"; shot p09-settings-paused; has "capture is paused"
-adb shell "cmd notification post -t Bank tagA 'Paid £12.40 at Tesco'"; sleep 3
+adb shell "cmd notification post -t Bank tagA 'Paid 150 uah at Tesco'"; sleep 3
 adb shell input keyevent KEYCODE_HOME; sleep 2; link money; tapt "Transactions" 2; hasnt "Tesco"
 link test-pro; link money; tapt "Transactions" 2; shot p10-filed; has "Tesco"
 
@@ -54,11 +55,14 @@ tapt "Money"; shot p15-update-unused; has "PRO"; has "Left"
 
 say "7. widget on the home screen (best effort)"
 adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1100 540 1100 1500; sleep 2; tapt "Widgets"; sleep 3
-adb shell input swipe 540 1900 540 500 200; sleep 1; adb shell input swipe 540 1900 540 500 200; sleep 2; shot p16-widgets
-tapt "Shiftbook"; sleep 2; shot p17-widget-list
-q=$(xy "2 × 2"); [ -z "$q" ] && q=$(xy "Shiftbook: "); if [ -n "$q" ]; then
-  set -- $q; adb shell input tap "$1" $(($2 - 200)); sleep 2; shot p18-widget-tap; tapt "Add" || adb shell input draganddrop "$1" $(($2 - 200)) 540 900 3000; sleep 4
-fi
+tapt "Search"; adb shell input text Shiftbook; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; tapt "1 widget"; sleep 1
+adb shell input swipe 540 1700 540 1100 400; sleep 2; shot p17-widget-list
+q=$(xy "Shiftbook: ")
+if [ -n "$q" ]; then
+  read -r x y <<< "$q"; y=$((y - 200))
+  adb shell input tap $x $y; sleep 2
+  if [ -n "$(xy "Add")" ]; then tapt "Add"; else adb shell input draganddrop $x $y 540 800 3000; fi; sleep 4; shot p18-widget-placed
+else echo "MISSING: widget preview" | tee -a "$LOG"; fi
 adb shell input keyevent KEYCODE_HOME; sleep 3; shot p19-widget-locked
 link test-pro; adb shell input keyevent KEYCODE_HOME; sleep 5; shot p20-widget-pro
 echo "pid at end: $(adb shell pidof $P || echo DEAD)" | tee -a "$LOG"
