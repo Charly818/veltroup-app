@@ -5,6 +5,7 @@ import * as AppIntents from 'expo-app-intents';
 import { Platform } from 'react-native';
 import { parsePaymentText } from './bankParse';
 import { convert, homeCode } from './fx';
+import { automationOpen, useAutomation } from './pro';
 import { getState, importIncoming, Incoming } from './store';
 
 const RETRY_MS = 2 * 86400e3;
@@ -69,7 +70,8 @@ import * as BankNotifs from '../modules/bank-notifs/src';
 import { bankName, isPaymentNotice, parseBankNotification } from './bankParse';
 
 export async function importBankNotifications(): Promise<number> {
-  if (Platform.OS !== 'android' || !BankNotifs.available()) return 0;
+  // without Pro the queue stays where it is and is filed once Pro is on
+  if (Platform.OS !== 'android' || !BankNotifs.available() || !automationOpen()) return 0;
   const pending = BankNotifs.getPending();
   if (!pending.length) return 0;
   const list: Incoming[] = [];
@@ -91,11 +93,12 @@ export async function importBankNotifications(): Promise<number> {
 }
 
 export function useBankNotifications() {
+  const open = useAutomation();
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android' || !open) return;
     importBankNotifications().catch(() => {});
     const sub = AppState.addEventListener('change', s => { if (s === 'active') importBankNotifications().catch(() => {}); });
     return () => sub.remove();
-  }, []);
+  }, [open]);
 }
 export { BankNotifs };

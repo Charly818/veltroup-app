@@ -39,13 +39,23 @@ async function readRaw(): Promise<string | null> {
     return AsyncStorage.getItem(KEY);
   }
 }
-export async function load() {
+/** Payments captured or a statement imported before Pro existed. */
+export const usedAutomation = (s: Pick<State, 'txns' | 'seen'>) => s.seen.length > 0
+  || s.txns.some(x => x.source === 'applepay' || x.source === 'notif' || x.id.startsWith('stmt_'));
+
+/** `setUp` is passed where automation is sold (Android): is notification access or the widget already on? */
+export async function load(setUp?: () => boolean) {
   let raw: string | null = null;
   try {
     raw = await readRaw();
     const d = raw ? JSON.parse(raw) : {};
     localSavedAt = d.savedAt ?? 0;
     state = fromData(d);
+    if (setUp && state.settings.autoFree === undefined) {
+      // a new install has no journal yet
+      const autoFree = !!raw && (usedAutomation(state) || setUp());
+      setState(s => ({ settings: { ...s.settings, autoFree } }));
+    }
   } catch {
     // unreadable journal: never write an empty one over it
     if (raw) await AsyncStorage.setItem(KEY + ':broken', raw).catch(() => { canSave = false; });

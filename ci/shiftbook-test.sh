@@ -43,6 +43,8 @@ adb shell input text "keyboardtest"; sleep 1; shot 05-note-typed
 adb shell input keyevent KEYCODE_BACK; sleep 1
 tapt "Save"; sleep 3; closead
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 3; shot 06-saved # the Back key may have left the app
+# automation needs Pro since 1.2.0: a test build (test_ads=1) switches it on here
+adb shell am start -W -a android.intent.action.VIEW -d shiftbook://test-pro $P >/dev/null; sleep 4
 tapt "Log"; shot 07-log
 tapt "Money"; shot 08-money
 tapt "Auto-capture"; shot 09-auto

@@ -1,5 +1,6 @@
 package com.ch4r1y.banknotifs
 
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -40,6 +41,11 @@ class BankNotifsModule : Module() {
 
     Function("remove") { ids: List<String> ->
       BankNotifsStore.remove(context, ids.toSet())
+    }
+
+    // expo-widgets names the provider class "<widget>Provider"
+    Function("widgetCount") { name: String ->
+      AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context.packageName, "${context.packageName}.${name}Provider")).size
     }
 
     Function("getAllApps") { BankNotifsStore.allApps(context) }

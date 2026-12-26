@@ -1,3 +1,3 @@
-export { MONETIZED, useAdFree, initMonetization, adPause } from './premium';
+export { MONETIZED, usePro, isPro, loadPro, initMonetization, adPause, openPaywall, toggleTestPro } from './premium';
 export { AdBanner } from './AdBanner';
-export { Paywall } from './Paywall';
+export { PaywallHost } from './Paywall';

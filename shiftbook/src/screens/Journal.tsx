@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EditTarget } from '../components/ShiftEditor';
 import { ShiftRow } from '../components/ShiftRow';
-import { Card, Segmented, tap } from '../components/ui';
+import { Card, ProTag, Segmented, tap } from '../components/ui';
 import { exportCsv } from '../export';
+import { exportMonthPdf } from '../exportPdf';
 import {
   addDays, addMonths, calcAll, dayKey, fmtDur, fmtMoney, startOfMonth, startOfWeek, totals,
 } from '../model';
+import { MONETIZED, openPaywall, usePro } from '../monetize';
 import { useStore, useT } from '../store';
 import { C, num } from '../theme';
 
@@ -20,6 +22,8 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
   const [mode, setMode] = useState<Mode>('month');
   const [anchor, setAnchor] = useState(Date.now());
   const [sel, setSel] = useState<string | null>(null);
+  const pro = usePro();
+  const [making, setMaking] = useState(false);
 
   const calc = useMemo(() => calcAll(shifts, rates, settings), [shifts, rates, settings]);
   const rateById = useMemo(() => new Map(rates.map(r => [r.id, r])), [rates]);
@@ -57,6 +61,15 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
     return `${f.getDate()} ${t.monthsGen[f.getMonth()]} – ${l.getDate()} ${t.monthsGen[l.getMonth()]}`;
   })();
 
+  const pdf = async () => {
+    tap();
+    if (!pro) { openPaywall(); return; }
+    if (making) return;
+    setMaking(true);
+    try { await exportMonthPdf(shifts, rates, settings, t, from); } catch { Alert.alert(t.pdfFail, t.tryLater); }
+    setMaking(false);
+  };
+
   const visible = sel ? inPeriod.filter(s => dayKey(s.start) === sel) : inPeriod;
   const groups = useMemo(() => {
     const g: { key: string; items: typeof visible }[] = [];
@@ -74,9 +87,19 @@ export function Journal({ top, bottom, onEdit }: { top: number; bottom: number; 
       <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 90, paddingHorizontal: 16, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={st.h1}>{t.tabJournal}</Text>
-          <Pressable hitSlop={10} onPress={() => { tap(); exportCsv(inPeriod, shifts, rates, settings, t, fileName); }} style={st.iconBtn}>
-            <Ionicons name="share-outline" size={20} color={C.text} />
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {/* where Pro is not sold yet the report stays hidden, so nobody loses it later */}
+            {MONETIZED && mode === 'month' && inPeriod.length > 0 && (
+              <Pressable hitSlop={6} onPress={pdf} style={[st.pdfBtn, making && { opacity: 0.5 }]} accessibilityLabel={t.proPdf}>
+                <Ionicons name="document-text-outline" size={18} color={C.text} />
+                <Text style={st.pdfT}>{t.pdf}</Text>
+                {!pro && <ProTag />}
+              </Pressable>
+            )}
+            <Pressable hitSlop={6} onPress={() => { tap(); exportCsv(inPeriod, shifts, rates, settings, t, fileName); }} style={st.iconBtn}>
+              <Ionicons name="share-outline" size={20} color={C.text} />
+            </Pressable>
+          </View>
         </View>
         <Segmented value={mode} onChange={m => { setMode(m); setSel(null); }}
           options={[{ value: 'week', label: t.week }, { value: 'month', label: t.month }, { value: 'year', label: t.year }]} />
@@ -219,6 +242,8 @@ function Bars({ items, sel, onSel, cur }: { items: { key: string; label: string;
 const st = StyleSheet.create({
   h1: { color: C.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
+  pdfBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, borderRadius: 19, paddingHorizontal: 14, backgroundColor: C.card2 },
+  pdfT: { color: C.text, fontSize: 14, fontWeight: '700' },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   period: { color: C.text, fontSize: 18, fontWeight: '700' },
   sumL: { color: C.muted, fontSize: 13, fontWeight: '600' },

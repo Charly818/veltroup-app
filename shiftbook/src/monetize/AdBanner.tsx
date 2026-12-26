@@ -1,22 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { useT } from '../store';
 import { C } from '../theme';
 import { AD_UNIT_BANNER_ANDROID } from './config';
-import { Paywall } from './Paywall';
-import { useAdFree, useAdsReady } from './premium';
+import { openPaywall, useAdsReady, usePro } from './premium';
 
-/** Banner + "Remove ads" link. Renders nothing with an active subscription or when no ad loaded. */
+/** Banner + "Remove ads" link. Renders nothing with Pro or when no ad loaded. */
 export function AdBanner({ onHeight }: { onHeight?: (h: number) => void }) {
   const t = useT();
-  const adFree = useAdFree();
+  const pro = usePro();
   const ready = useAdsReady();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [paywall, setPaywall] = useState(false);
-  const show = !adFree && ready && !failed;
-  const closePaywall = useCallback(() => setPaywall(false), []);
+  const show = !pro && ready && !failed;
   useEffect(() => { if (!show || !loaded) onHeight?.(0); }, [show, loaded, onHeight]);
 
   return (
@@ -27,13 +24,12 @@ export function AdBanner({ onHeight }: { onHeight?: (h: number) => void }) {
             requestOptions={{ requestNonPersonalizedAdsOnly: true }}
             onAdLoaded={() => setLoaded(true)} onAdFailedToLoad={() => setFailed(true)} />
           {loaded && (
-            <Pressable onPress={() => setPaywall(true)} hitSlop={6} style={st.btn}>
+            <Pressable onPress={() => openPaywall()} hitSlop={6} style={st.btn}>
               <Text style={st.btnText}>{t.removeAds}</Text>
             </Pressable>
           )}
         </View>
       )}
-      <Paywall visible={paywall} onClose={closePaywall} />
     </>
   );
 }
