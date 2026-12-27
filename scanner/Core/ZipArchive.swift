@@ -35,7 +35,8 @@ enum ZipArchive {
         return entries
     }
 
-    static func write(_ files: [(name: String, data: Data)]) -> Data {
+    /// - Parameter alignment: USDZ wants file contents to start at multiples of 64 bytes.
+    static func write(_ files: [(name: String, data: Data)], alignment: Int = 1) -> Data {
         var out = Data(), directory = Data()
         for file in files {
             let name = Data(file.name.utf8)
@@ -53,17 +54,26 @@ enum ZipArchive {
             common.append(le: UInt32(file.data.count))
             common.append(le: UInt32(file.data.count))
             common.append(le: UInt16(name.count))
-            common.append(le: UInt16(0))           // extra field length
 
             let offset = UInt32(out.count)
             out.append(le: UInt32(0x0403_4b50))
             out.append(common)
+            // The padding is an "extra field": two bytes of id, two of length, zeros.
+            var padding = (alignment - (out.count + 2 + name.count) % alignment) % alignment
+            if padding > 0, padding < 4 { padding += alignment }
+            out.append(le: UInt16(padding))
             out.append(name)
+            if padding > 0 {
+                out.append(le: UInt16(0x1986))
+                out.append(le: UInt16(padding - 4))
+                out.append(Data(count: padding - 4))
+            }
             out.append(file.data)
 
             directory.append(le: UInt32(0x0201_4b50))
             directory.append(le: UInt16(20))       // version made by
             directory.append(common)
+            directory.append(le: UInt16(0))        // extra field length
             directory.append(le: UInt16(0))        // comment length
             directory.append(le: UInt16(0))        // disk
             directory.append(le: UInt16(0))        // internal attributes

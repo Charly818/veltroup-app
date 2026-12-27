@@ -53,6 +53,8 @@ jobs:
           export SIMCTL_CHILD_DEMO_OPEN=1
           shot model-uk uk uk_UA
           shot model-en en en_US
+          export SIMCTL_CHILD_DEMO_USDZ="$EXPORT_DIR/handheld.usdz"
+          shot handheld-uk uk uk_UA
       - name: Publish results
         if: always()
         env:

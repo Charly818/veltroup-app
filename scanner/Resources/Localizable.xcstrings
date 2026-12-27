@@ -354,6 +354,17 @@
         }
       }
     },
+    "Face ID camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера Face ID"
+          }
+        }
+      }
+    },
     "Final touches": {
       "extractionState": "manual",
       "localizations": {
@@ -398,6 +409,28 @@
         }
       }
     },
+    "Hold the object in the circle.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тримай предмет у колі."
+          }
+        }
+      }
+    },
+    "How to scan?": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Як скануємо?"
+          }
+        }
+      }
+    },
     "I turned the object over": {
       "extractionState": "manual",
       "localizations": {
@@ -405,6 +438,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Предмет перевернуто"
+          }
+        }
+      }
+    },
+    "In your hand: hold the object 25–35 cm from the sensor, turn it slowly and change your grip so that every side is seen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У руці: тримай предмет за 25–35 см від датчика, крути повільно й перехоплюй, щоб було видно всі боки."
           }
         }
       }
@@ -427,6 +471,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не закривай програму. Якщо вийти з цього екрана, збирання почнеться спочатку."
+          }
+        }
+      }
+    },
+    "LiDAR": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лідар"
+          }
+        }
+      }
+    },
+    "Lost the object. Turn it back to a side that is already on the model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет загубився. Поверни його тим боком, який уже є на моделі."
           }
         }
       }
@@ -552,6 +618,17 @@
         }
       }
     },
+    "Not enough data yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Даних ще замало"
+          }
+        }
+      }
+    },
     "Not enough free space. Needed: %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -607,6 +684,17 @@
         }
       }
     },
+    "Photos and LiDAR together. The object stands still. Best detail and colors.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото разом із лідаром. Предмет стоїть на місці. Найкращі деталі й кольори."
+          }
+        }
+      }
+    },
     "Photos: %lld / %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -640,13 +728,13 @@
         }
       }
     },
-    "Put an object on a table, walk around it with the iPhone, and get a 3D model.": {
+    "Prop the iPhone up with the screen facing you. Hold the object in the circle, 25–35 cm away.": {
       "extractionState": "manual",
       "localizations": {
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Постав предмет на стіл, обійди його з iPhone і отримай 3D-модель."
+            "value": "Постав iPhone екраном до себе. Тримай предмет у колі, за 25–35 см."
           }
         }
       }
@@ -728,6 +816,17 @@
         }
       }
     },
+    "Sensor": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчик"
+          }
+        }
+      }
+    },
     "Some photos did not match, so part of the object may be missing.": {
       "extractionState": "manual",
       "localizations": {
@@ -750,6 +849,17 @@
         }
       }
     },
+    "Start over": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спочатку"
+          }
+        }
+      }
+    },
     "Starting the camera…": {
       "extractionState": "manual",
       "localizations": {
@@ -768,6 +878,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зупинити й видалити фото"
+          }
+        }
+      }
+    },
+    "Stop and delete the scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зупинити й видалити скан"
           }
         }
       }
@@ -849,6 +970,28 @@
         }
       }
     },
+    "The sensor builds the model live, without photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчик збирає модель одразу, без фото."
+          }
+        }
+      }
+    },
+    "This sensor is not available on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цього датчика немає в цьому iPhone."
+          }
+        }
+      }
+    },
     "Tips": {
       "extractionState": "manual",
       "localizations": {
@@ -904,6 +1047,39 @@
         }
       }
     },
+    "Turn it in my hand": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крутити в руці"
+          }
+        }
+      }
+    },
+    "Turn slowly and show every side. Change your grip so that the parts under your fingers are seen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крути повільно й покажи всі боки. Перехоплюй, щоб було видно місця під пальцями."
+          }
+        }
+      }
+    },
+    "Turn the object a bit more, slowly, and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покрути предмет ще трохи, повільно, і спробуй знову."
+          }
+        }
+      }
+    },
     "Usually there were too few overlapping photos or too little light. The photos are kept, so you can try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -922,6 +1098,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подивитися в кімнаті"
+          }
+        }
+      }
+    },
+    "Walk around an object with the iPhone, or turn it in your hand, and get a 3D model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обійди предмет з iPhone або покрути його в руці й отримай 3D-модель."
+          }
+        }
+      }
+    },
+    "Walk around it": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обійти навколо"
           }
         }
       }
@@ -955,6 +1153,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ширина"
+          }
+        }
+      }
+    },
+    "iPhone in one hand, object in the other. Hold it in the circle, 30–40 cm away. LiDAR sees only large shapes, from about 10 cm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone в одній руці, предмет у другій. Тримай його в колі, за 30–40 см. Лідар бачить лише великі форми, приблизно від 10 см."
           }
         }
       }

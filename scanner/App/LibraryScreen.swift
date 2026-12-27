@@ -4,7 +4,9 @@ import SwiftUI
 struct LibraryScreen: View {
     @Environment(ScanStore.self) private var store
     @State private var path: [Scan] = []
-    @State private var capturing: Scan?
+    @State private var capturing: Capture?
+    @State private var choosing = false
+    @State private var chosen: CaptureMode?
     @State private var showTips = false
     @State private var error: String?
 
@@ -20,11 +22,17 @@ struct LibraryScreen: View {
                 Button("Tips", systemImage: "lightbulb") { showTips = true }
             }
             .sheet(isPresented: $showTips) { TipsSheet() }
-            .fullScreenCover(item: $capturing, onDismiss: store.reload) { scan in
-                CaptureScreen(scan: scan) { finished in
-                    capturing = nil
-                    store.reload()
-                    if finished { path = [scan] }
+            // The camera opens only after the sheet is gone, two at once are not presented.
+            .sheet(isPresented: $choosing, onDismiss: startChosen) {
+                ModeSheet { mode in
+                    chosen = mode
+                    choosing = false
+                }
+            }
+            .fullScreenCover(item: $capturing, onDismiss: store.reload) { capture in
+                switch capture.mode {
+                case .around: CaptureScreen(scan: capture.scan) { end(capture.scan, finished: $0) }
+                case .handheld: HandheldScreen(scan: capture.scan) { end(capture.scan, finished: $0) }
                 }
             }
             .alert("Could not start", isPresented: .init(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -40,11 +48,24 @@ struct LibraryScreen: View {
         }
     }
 
+    private func startChosen() {
+        guard let mode = chosen else { return }
+        chosen = nil
+        do { capturing = Capture(scan: try store.create(), mode: mode) }
+        catch { self.error = error.localizedDescription }
+    }
+
+    private func end(_ scan: Scan, finished: Bool) {
+        capturing = nil
+        store.reload()
+        if finished { path = [scan] }
+    }
+
     private var empty: some View {
         ContentUnavailableView {
             Label("No scans yet", systemImage: "cube.transparent")
         } description: {
-            Text("Put an object on a table, walk around it with the iPhone, and get a 3D model.")
+            Text("Walk around an object with the iPhone, or turn it in your hand, and get a 3D model.")
         }
     }
 
@@ -61,9 +82,9 @@ struct LibraryScreen: View {
     }
 
     @ViewBuilder private var footer: some View {
-        if Capabilities.canScan {
+        if Capabilities.canScan || !DepthSensor.available.isEmpty {
             Button {
-                do { capturing = try store.create() } catch { self.error = error.localizedDescription }
+                choosing = true
             } label: {
                 Label("New scan", systemImage: "viewfinder").frame(maxWidth: .infinity)
             }
@@ -120,6 +141,52 @@ private struct ScanCard: View {
     }
 }
 
+enum CaptureMode { case around, handheld }
+
+private struct Capture: Identifiable {
+    let scan: Scan
+    let mode: CaptureMode
+    var id: UUID { scan.id }
+}
+
+private struct ModeSheet: View {
+    let choose: (CaptureMode) -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("How to scan?").font(.title2.bold()).padding(.top, 28)
+            if !DepthSensor.available.isEmpty {
+                option("Turn it in my hand", "The sensor builds the model live, without photos.", "hand.raised.fingers.spread") { choose(.handheld) }
+            }
+            if Capabilities.canScan {
+                option("Walk around it", "Photos and LiDAR together. The object stands still. Best detail and colors.", "figure.walk") { choose(.around) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding()
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
+    }
+
+    private func option(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image(systemName: icon).font(.title).foregroundStyle(.tint).frame(width: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .multilineTextAlignment(.leading)
+            .padding()
+            .background(Color.white.opacity(0.07), in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct TipsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -131,6 +198,7 @@ struct TipsSheet: View {
                 Label("Glass, mirrors, chrome and plain glossy surfaces scan badly.", systemImage: "exclamationmark.triangle")
                 Label("Walk around the object slowly. Do not move the object itself during a pass.", systemImage: "figure.walk")
                 Label("Make 2–3 passes from different heights. Turn the object over to capture its bottom.", systemImage: "arrow.trianglehead.2.clockwise.rotate.90")
+                Label("In your hand: hold the object 25–35 cm from the sensor, turn it slowly and change your grip so that every side is seen.", systemImage: "hand.raised.fingers.spread")
                 Label("Keep the app open while the model is being built. It takes a few minutes and warms up the iPhone.", systemImage: "iphone")
             }
             .navigationTitle("Tips")

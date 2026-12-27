@@ -73,4 +73,58 @@ final class ExportTests: XCTestCase {
             }
         }
     }
+
+    /// A tilted egg with a stripe pattern, turned in front of a simulated sensor.
+    func testHandheldFusionMakesAModel() throws {
+        let width = 320, height = 240, focal: Float = 300
+        let radii = SIMD3<Float>(0.05, 0.035, 0.03)
+        let fusion = fusion_create(DepthSensor.face.fusion)!
+        defer { fusion_destroy(fusion) }
+        var depth = [Float](repeating: 0, count: width * height), color = [UInt8](repeating: 0, count: width * height * 4)
+        for step in 0..<80 {
+            let turn = simd_quatf(angle: Float(step) * 2 * .pi / 72, axis: simd_normalize(SIMD3(1, 0.3, 0)))
+            for y in 0..<height {
+                for x in 0..<width {
+                    // Ray against the ellipsoid in its own coordinates, scaled to a unit sphere.
+                    let ray = SIMD3((Float(x) - 159.5) / focal, (Float(y) - 119.5) / focal, 1)
+                    let o = turn.inverse.act(SIMD3(0, 0, -0.3)) / radii, d = turn.inverse.act(ray) / radii
+                    let a = simd_dot(d, d), b = simd_dot(o, d), root = b * b - a * (simd_dot(o, o) - 1), i = y * width + x
+                    guard root > 0 else { depth[i] = 0.8; color[i * 4] = 20; color[i * 4 + 1] = 20; color[i * 4 + 2] = 20; continue }
+                    depth[i] = (-b - root.squareRoot()) / a
+                    let p = (o + d * depth[i]) * radii
+                    color[i * 4] = UInt8(130 + 60 * sin(p.x * 150)); color[i * 4 + 1] = UInt8(130 + 60 * sin(p.y * 170 + 1))
+                    color[i * 4 + 2] = UInt8(130 + 60 * sin(p.z * 190 + p.x * 90))
+                }
+            }
+            let status = depth.withUnsafeBufferPointer { depth in
+                color.withUnsafeBufferPointer { color in
+                    var frame = FusionFrame(depth: depth.baseAddress, width: 320, height: 240, fx: focal, fy: focal, cx: 159.5, cy: 119.5,
+                                            bgra: color.baseAddress, colorWidth: 320, colorHeight: 240, colorStride: 1280, exclude: nil)
+                    return fusion_add(fusion, &frame)
+                }
+            }
+            XCTAssertEqual(status, FusionTracking, "frame \(step)")
+        }
+        let mesh = try XCTUnwrap(fusion_extract(fusion))
+        defer { fusion_mesh_free(mesh) }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("handheld.usdz")
+        try USDZWriter.data(mesh.pointee).write(to: file)
+
+        let loaded = try USDZLoader.load(file)
+        XCTAssertEqual(loaded.triangleCount, Int(mesh.pointee.triangleCount))
+        XCTAssertNotNil(loaded.parts.first?.baseColor)
+        XCTAssertEqual(loaded.parts.first?.uvs.isEmpty, false)
+        let sorted = [loaded.size.x, loaded.size.y, loaded.size.z].sorted()
+        // The sensor's X becomes the model's vertical.
+        XCTAssertEqual(loaded.size.y, 0.10, accuracy: 0.003)
+        XCTAssertEqual(sorted[0], 0.06, accuracy: 0.004)
+        if let folder = ProcessInfo.processInfo.environment["EXPORT_DIR"] {
+            for format in ExportFormat.allCases {
+                let out = try ModelExporter.export(usdz: file, as: format, name: "handheld", realSize: nil)
+                let target = URL(fileURLWithPath: folder).appendingPathComponent(out.lastPathComponent)
+                try? FileManager.default.removeItem(at: target)
+                try FileManager.default.copyItem(at: out, to: target)
+            }
+        }
+    }
 }
