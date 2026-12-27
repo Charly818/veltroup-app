@@ -156,7 +156,8 @@ struct Voxel {
     uint8_t rgb[4];
 };
 
-constexpr int kTrackWidth = 160;
+constexpr int kTrackWidth = 160;      // a big object is aligned on a grid like 160x120 over the whole view
+constexpr int kTrackPoints = 4000;    // a small one on a finer grid around it
 
 } // namespace
 
@@ -339,7 +340,7 @@ struct Fusion {
                 for (int k = 0; k < 6; k++) t.b[k] += s.b[k];
                 t.error += s.error; t.seen += s.seen; t.hit += s.hit;
             }
-            if (t.hit < 150) return fit;
+            if (t.hit < 120) return fit;
             double a[6][6], x[6];
             for (int r = 0, k = 0; r < 6; r++) for (int q = 0; q <= r; q++, k++) a[r][q] = a[q][r] = t.a[k];
             // A slight pull to the guess for directions that the data does not hold.
@@ -437,17 +438,42 @@ FusionStatus Fusion::add(const FusionFrame &f) {
     }
 
     // Smoothed points and normals on a small grid for the alignment.
-    const int skip = std::max(1, (int)std::lround((float)w / kTrackWidth));
-    Camera small{f.fx / skip, f.fy / skip, (f.cx + 0.5f) / skip - 0.5f, (f.cy + 0.5f) / skip - 0.5f, w / skip, h / skip};
+    struct Row { int count = 0, x0 = 1 << 20, x1 = -1; };
+    std::vector<Row> rows(h);
+    const Pose toModel = (lost ? pose : motion * pose).inverse();
+    const float reach = c.side / 2 * (lost ? 1.6f : 1);     // a lost object may have moved
+    parallel(h, [&](int y) {
+        for (int x = 0; x < w; x++) {
+            float d = depth[y * w + x];
+            if (d <= 0 || d > c.maxDepth) continue;
+            V3 p = toModel * V3{(x - f.cx) / f.fx * d, (y - f.cy) / f.fy * d, d};
+            if (std::fabs(p.x) > reach || std::fabs(p.y) > reach || std::fabs(p.z) > reach) continue;
+            rows[y].count++; rows[y].x0 = std::min(rows[y].x0, x); rows[y].x1 = x;
+        }
+    });
+    int count = 0, x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (int y = 0; y < h; y++) {
+        // Lone pixels are noise, they would only stretch the window.
+        if (rows[y].count < 4) continue;
+        count += rows[y].count; y0 = std::min(y0, y); y1 = y;
+        x0 = std::min(x0, rows[y].x0); x1 = std::max(x1, rows[y].x1);
+    }
+    if (!count) { if (frames) lost++; return frames ? FusionLost : FusionWaiting; }
+    const int skip = std::clamp((int)std::lround(std::sqrt((float)count / kTrackPoints)), 1, std::max(1, (int)std::lround((float)w / kTrackWidth)));
+    const int margin = 6 * skip;
+    x0 = std::max(0, x0 - margin) / skip * skip; y0 = std::max(0, y0 - margin) / skip * skip;
+    x1 = std::min(w, x1 + margin); y1 = std::min(h, y1 + margin);
+    Camera small{f.fx / skip, f.fy / skip, (f.cx - x0 + 0.5f) / skip - 0.5f, (f.cy - y0 + 0.5f) / skip - 0.5f, (x1 - x0) / skip, (y1 - y0) / skip};
+    if (small.w < 8 || small.h < 8) { if (frames) lost++; return frames ? FusionLost : FusionWaiting; }
     View frame;
     frame.resize(small.w, small.h);
     parallel(small.h, [&](int y) {
         for (int x = 0; x < small.w; x++) {
-            float centre = depth[std::min(h - 1, y * skip + skip / 2) * w + std::min(w - 1, x * skip + skip / 2)], sum = 0;
+            float centre = depth[std::min(h - 1, y0 + y * skip + skip / 2) * w + std::min(w - 1, x0 + x * skip + skip / 2)], sum = 0;
             int count = 0;
             if (centre <= 0 || centre > c.maxDepth) continue;
-            for (int b = std::max(0, y * skip - 1); b < std::min(h, (y + 1) * skip + 1); b++)
-                for (int a = std::max(0, x * skip - 1); a < std::min(w, (x + 1) * skip + 1); a++) {
+            for (int b = std::max(0, y0 + y * skip - 1); b < std::min(h, y0 + (y + 1) * skip + 1); b++)
+                for (int a = std::max(0, x0 + x * skip - 1); a < std::min(w, x0 + (x + 1) * skip + 1); a++) {
                     float d = depth[b * w + a];
                     if (d > 0 && std::fabs(d - centre) < edge) { sum += d; count++; }
                 }
@@ -458,11 +484,11 @@ FusionStatus Fusion::add(const FusionFrame &f) {
             frame.ok[i] = 1;
             if (f.bgra) {
                 float light = 0; int c2 = 0;
-                int x0 = x * f.colorWidth / small.w, x1 = std::max(x0 + 1, (x + 1) * f.colorWidth / small.w);
-                int y0 = y * f.colorHeight / small.h, y1 = std::max(y0 + 1, (y + 1) * f.colorHeight / small.h);
-                int jump = std::max(1, (x1 - x0) / 3);
-                for (int b = y0; b < y1; b += jump)
-                    for (int a = x0; a < x1; a += jump, c2++) {
+                int u0 = (x0 + x * skip) * f.colorWidth / w, u1 = std::max(u0 + 1, (x0 + (x + 1) * skip) * f.colorWidth / w);
+                int v0 = (y0 + y * skip) * f.colorHeight / h, v1 = std::max(v0 + 1, (y0 + (y + 1) * skip) * f.colorHeight / h);
+                int jump = std::max(1, (u1 - u0) / 3);
+                for (int b = v0; b < v1; b += jump)
+                    for (int a = u0; a < u1; a += jump, c2++) {
                         const uint8_t *px = f.bgra + (size_t)b * f.colorStride + a * 4;
                         light += 0.114f * px[0] + 0.587f * px[1] + 0.299f * px[2];
                     }
@@ -485,9 +511,9 @@ FusionStatus Fusion::add(const FusionFrame &f) {
             frame.n[i] = normal;
             frame.ok[i] = 1;
         }
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            int i = std::min(small.h - 1, y / skip) * small.w + std::min(small.w - 1, x / skip);
+    for (int y = y0; y < y0 + small.h * skip; y++)
+        for (int x = x0; x < x0 + small.w * skip; x++) {
+            int i = (y - y0) / skip * small.w + (x - x0) / skip;
             if (frame.ok[i]) facing[y * w + x] = std::max(0.f, -dot(frame.n[i], unit(frame.p[i])));
         }
     removeLocalMean(frame);

@@ -7,7 +7,7 @@ iPhone app: walk around an object, get a 3D model built on the phone, export it 
 - Two ways to scan: walk around (Object Capture, photos + LiDAR) and turn the object in the hand (`Fusion/`: live
   depth fusion from the LiDAR or the Face ID camera, no photos).
 - `scripts/fusion_sim.cpp` runs the same fusion code on a simulated sensor. 12 cm toy: Face ID camera 0.3 mm,
-  LiDAR 2.3 mm mean error. Real sensors are worse: published LiDAR error is about 1 cm, objects under 5-10 cm are lost.
+  LiDAR 3 mm mean error; an 8 cm one keeps getting lost with LiDAR. Real sensors are worse: published LiDAR error is about 1 cm, objects under 5-10 cm are lost.
 - `Core/` reads the USDZ and writes the other formats, `App/` is the interface.
 - GLB, USDZ and OBJ are in metres, Y up. STL is in millimetres, Z up, standing on the bed.
 - The Xcode project is generated: `brew install xcodegen && xcodegen`.
