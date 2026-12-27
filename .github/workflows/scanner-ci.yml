@@ -1,0 +1,60 @@
+name: Scanner test
+# Unit tests, exported files opened with other software, unsigned device build, simulator screenshots.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scanner/**', '.github/workflows/scanner-ci.yml']
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: scanner
+    env:
+      EXPORT_DIR: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: mkdir -p "$EXPORT_DIR" && brew install xcodegen && xcodegen
+      - name: Build for iPhone (the simulator has no Object Capture, so this compiles the scanning code)
+        run: |
+          set -o pipefail
+          xcodebuild build -project Scanner.xcodeproj -scheme Scanner -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO | xcbeautify --quieter
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("iPhone.*Pro$"))][-1].udid')
+          echo "SIM=$SIM" >> $GITHUB_ENV
+          xcrun simctl boot "$SIM" && xcrun simctl bootstatus "$SIM"
+          TEST_RUNNER_EXPORT_DIR="$EXPORT_DIR" xcodebuild test -project Scanner.xcodeproj -scheme Scanner \
+            -destination "id=$SIM" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO | xcbeautify
+      - name: Open the exports with other software
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q trimesh pillow numpy scipy
+          /tmp/venv/bin/python scripts/check_exports.py "$EXPORT_DIR" Tests/Fixtures/box_colors.json
+          npm install --prefix /tmp/gltf gltf-validator@2.0.0-dev.3.10
+          NODE_PATH=/tmp/gltf/node_modules node -e '
+            require("gltf-validator").validateBytes(new Uint8Array(require("fs").readFileSync(process.argv[1]))).then(r => {
+              console.log(JSON.stringify(r.issues, null, 1)); process.exit(r.issues.numErrors ? 1 : 0) })' "$EXPORT_DIR/box.glb"
+      - name: Screenshots
+        run: |
+          APP=build/sim/Build/Products/Debug-iphonesimulator/Scanner.app
+          xcrun simctl install "$SIM" "$APP"
+          shot() { xcrun simctl launch --terminate-running-process "$SIM" com.ch4r1y.scan3d -AppleLanguages "($2)" -AppleLocale "$3"; sleep 20; xcrun simctl io "$SIM" screenshot "$EXPORT_DIR/$1.png"; }
+          shot empty-uk uk uk_UA
+          export SIMCTL_CHILD_DEMO_USDZ="$PWD/Tests/Fixtures/box.usdz"
+          shot library-uk uk uk_UA
+          export SIMCTL_CHILD_DEMO_OPEN=1
+          shot model-uk uk uk_UA
+          shot model-en en en_US
+      - name: Publish results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "scanner-test-${{ github.run_number }}" "$EXPORT_DIR"/* --prerelease --target "$GITHUB_SHA" --title "Scanner test ${{ github.run_number }}" --notes "Automatic test output"

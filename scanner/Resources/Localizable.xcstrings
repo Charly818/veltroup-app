@@ -1,0 +1,963 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "3D model": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D-модель"
+          }
+        }
+      }
+    },
+    "3D printing": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D-друк"
+          }
+        }
+      }
+    },
+    "A bit dark. The model may be worse.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Темнувато. Модель може вийти гіршою."
+          }
+        }
+      }
+    },
+    "About %@ left": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Залишилося приблизно %@"
+          }
+        }
+      }
+    },
+    "Adjust the box so that the whole object is inside.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підправ рамку, щоб увесь предмет був усередині."
+          }
+        }
+      }
+    },
+    "Aim at the object.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наведи камеру на предмет."
+          }
+        }
+      }
+    },
+    "Another pass, different height": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще коло з іншої висоти"
+          }
+        }
+      }
+    },
+    "Any 3D editor": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будь-який 3D-редактор"
+          }
+        }
+      }
+    },
+    "Applying colors": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Накладаю кольори"
+          }
+        }
+      }
+    },
+    "Best objects are matte and detailed, 10 cm to 1 m in size.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найкраще виходять матові предмети з деталями, від 10 см до 1 м."
+          }
+        }
+      }
+    },
+    "Blender, games, web": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blender, ігри, веб"
+          }
+        }
+      }
+    },
+    "Build model": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зібрати модель"
+          }
+        }
+      }
+    },
+    "Building the model": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Збираю модель"
+          }
+        }
+      }
+    },
+    "Building the shape": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будую форму"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скасувати"
+          }
+        }
+      }
+    },
+    "Captured so far": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що вже знято"
+          }
+        }
+      }
+    },
+    "Choose again": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрати знову"
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити"
+          }
+        }
+      }
+    },
+    "Continue scanning": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити"
+          }
+        }
+      }
+    },
+    "Continue this pass": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити це коло"
+          }
+        }
+      }
+    },
+    "Could not export": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося експортувати"
+          }
+        }
+      }
+    },
+    "Could not open the model": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося відкрити модель"
+          }
+        }
+      }
+    },
+    "Could not start": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося почати"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити"
+          }
+        }
+      }
+    },
+    "Delete photos (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити фото (%@)"
+          }
+        }
+      }
+    },
+    "Delete scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити скан"
+          }
+        }
+      }
+    },
+    "Delete this scan?": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити цей скан?"
+          }
+        }
+      }
+    },
+    "Depth": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Глибина"
+          }
+        }
+      }
+    },
+    "Done": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
+    "End pass": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершити коло"
+          }
+        }
+      }
+    },
+    "Even, soft light. Avoid harsh shadows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рівне м’яке світло без різких тіней."
+          }
+        }
+      }
+    },
+    "Export": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Експорт"
+          }
+        }
+      }
+    },
+    "Final touches": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Останні штрихи"
+          }
+        }
+      }
+    },
+    "Finding points": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шукаю точки"
+          }
+        }
+      }
+    },
+    "Glass, mirrors, chrome and plain glossy surfaces scan badly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скло, дзеркала, хром і гладкі глянцеві поверхні скануються погано."
+          }
+        }
+      }
+    },
+    "Height": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Висота"
+          }
+        }
+      }
+    },
+    "I turned the object over": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет перевернуто"
+          }
+        }
+      }
+    },
+    "Keep the app open while the model is being built. It takes a few minutes and warms up the iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не закривай програму, поки збирається модель. Це триває кілька хвилин і нагріває iPhone."
+          }
+        }
+      }
+    },
+    "Keep the app open. If you leave this screen, building starts over.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не закривай програму. Якщо вийти з цього екрана, збирання почнеться спочатку."
+          }
+        }
+      }
+    },
+    "Make 2–3 passes from different heights. Turn the object over to capture its bottom.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зроби 2–3 кола з різної висоти. Переверни предмет, щоб зняти низ."
+          }
+        }
+      }
+    },
+    "Matching photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зіставляю фото"
+          }
+        }
+      }
+    },
+    "Model not built yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель ще не зібрано"
+          }
+        }
+      }
+    },
+    "More": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще"
+          }
+        }
+      }
+    },
+    "Move slower.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рухайся повільніше."
+          }
+        }
+      }
+    },
+    "Move the iPhone slowly so it can find its position.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повільно поводи iPhone, щоб він визначив своє положення."
+          }
+        }
+      }
+    },
+    "My scans": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мої скани"
+          }
+        }
+      }
+    },
+    "Name": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва"
+          }
+        }
+      }
+    },
+    "New scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новий скан"
+          }
+        }
+      }
+    },
+    "No scans yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканів ще немає"
+          }
+        }
+      }
+    },
+    "Not enough free space. Needed: %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бракує вільного місця. Потрібно: %@."
+          }
+        }
+      }
+    },
+    "OK": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Object not found automatically. Drag the box edges around it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предмет не знайдено автоматично. Розтягни рамку навколо нього."
+          }
+        }
+      }
+    },
+    "One more pass from another height adds detail. This object is too plain to turn over.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще одне коло з іншої висоти додасть деталей. Цей предмет надто однотонний, щоб його перевертати."
+          }
+        }
+      }
+    },
+    "One more pass from another height adds detail. Turn the object over to capture its bottom.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще одне коло з іншої висоти додасть деталей. Переверни предмет, щоб зняти низ."
+          }
+        }
+      }
+    },
+    "Photos: %lld / %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото: %lld / %lld"
+          }
+        }
+      }
+    },
+    "Place the object in the center of the screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розташуй предмет у центрі екрана."
+          }
+        }
+      }
+    },
+    "Preparing photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готую фото"
+          }
+        }
+      }
+    },
+    "Put an object on a table, walk around it with the iPhone, and get a 3D model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Постав предмет на стіл, обійди його з iPhone і отримай 3D-модель."
+          }
+        }
+      }
+    },
+    "Rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейменувати"
+          }
+        }
+      }
+    },
+    "Save": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти"
+          }
+        }
+      }
+    },
+    "Saving photos…": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберігаю фото…"
+          }
+        }
+      }
+    },
+    "Scan %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан %@"
+          }
+        }
+      }
+    },
+    "Scanning needs an iPhone Pro with LiDAR: iPhone 12 Pro or newer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для сканування потрібен iPhone Pro з LiDAR: iPhone 12 Pro або новіший."
+          }
+        }
+      }
+    },
+    "Scanning stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканування зупинено"
+          }
+        }
+      }
+    },
+    "Select object": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрати предмет"
+          }
+        }
+      }
+    },
+    "Some photos did not match, so part of the object may be missing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частина фото не зійшлася, тож у моделі може бракувати шматка предмета."
+          }
+        }
+      }
+    },
+    "Start": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почати"
+          }
+        }
+      }
+    },
+    "Starting the camera…": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вмикаю камеру…"
+          }
+        }
+      }
+    },
+    "Stop and delete photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зупинити й видалити фото"
+          }
+        }
+      }
+    },
+    "Stop scanning?": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зупинити сканування?"
+          }
+        }
+      }
+    },
+    "Take photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зняти"
+          }
+        }
+      }
+    },
+    "That is enough photos. End the pass.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото вже досить. Завершуй коло."
+          }
+        }
+      }
+    },
+    "The camera or LiDAR did not respond. Close other camera apps and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера або LiDAR не відповіли. Закрий інші програми з камерою і спробуй ще раз."
+          }
+        }
+      }
+    },
+    "The iPhone lost its position. Try again with more light and slower movement.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone загубив своє положення. Спробуй ще раз: більше світла й повільніші рухи."
+          }
+        }
+      }
+    },
+    "The model did not come out": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модель не вийшла"
+          }
+        }
+      }
+    },
+    "The photo limit is reached. You can build the model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Досягнуто ліміту фото. Можна збирати модель."
+          }
+        }
+      }
+    },
+    "Tips": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поради"
+          }
+        }
+      }
+    },
+    "Too close. Step back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надто близько. Відійди."
+          }
+        }
+      }
+    },
+    "Too dark. Turn on more light.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надто темно. Додай світла."
+          }
+        }
+      }
+    },
+    "Too far. Come closer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надто далеко. Підійди ближче."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробувати ще раз"
+          }
+        }
+      }
+    },
+    "Usually there were too few overlapping photos or too little light. The photos are kept, so you can try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зазвичай причина в тому, що фото мало перекриваються або бракує світла. Фото збережено, тож можна спробувати ще раз."
+          }
+        }
+      }
+    },
+    "View in your room": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подивитися в кімнаті"
+          }
+        }
+      }
+    },
+    "Walk around the object slowly. Do not move the object itself during a pass.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обходь предмет повільно. Під час кола сам предмет не рухай."
+          }
+        }
+      }
+    },
+    "Walk slowly around the object until the dial is full.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повільно обходь предмет, доки коло не заповниться."
+          }
+        }
+      }
+    },
+    "Width": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ширина"
+          }
+        }
+      }
+    },
+    "iPhone, AR": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone, AR"
+          }
+        }
+      }
+    }
+  }
+}

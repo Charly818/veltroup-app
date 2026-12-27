@@ -1,0 +1,58 @@
+name: Scanner
+options:
+  bundleIdPrefix: com.ch4r1y
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: "NO"
+targets:
+  Scanner:
+    type: application
+    platform: iOS
+    sources: [App, Core, Resources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ch4r1y.scan3d
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: "3D Scan"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, uk]
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        NSCameraUsageDescription: "The camera takes photos of the object to build its 3D model. Photos stay on this iPhone."
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64, arkit]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+  ScannerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+        excludes: [Fixtures]
+      - path: Tests/Fixtures
+        buildPhase: resources
+    dependencies:
+      - target: Scanner
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.ch4r1y.scan3d.tests
+schemes:
+  Scanner:
+    build:
+      targets:
+        Scanner: all
+        ScannerTests: [test]
+    test:
+      targets: [ScannerTests]
