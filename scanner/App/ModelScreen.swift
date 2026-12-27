@@ -202,6 +202,8 @@ private struct LoadedModel {
         holder.position = -bounds.center * factor
         stage = Entity()
         stage.addChild(holder)
+        // Start from a corner: a flat front view does not look like 3D.
+        stage.orientation = simd_quatf(angle: -0.6, axis: [0, 1, 0])
         for (direction, power) in [(SIMD3<Float>(1, 2, 2), Float(2500)), (SIMD3<Float>(-2, 1, -1), Float(1200))] {
             let light = DirectionalLight()
             light.light.intensity = power
