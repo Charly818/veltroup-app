@@ -78,7 +78,7 @@ struct HandMask {
 
         var mask = [UInt8](repeating: 0, count: width * height)
         for segment in segments {
-            let sure: Float = (segment.isArm ? 0.03 : 0.010) * metre, maybe: Float = (segment.isArm ? 0.06 : 0.028) * metre
+            let sure: Float = (segment.isArm ? 0.03 : 0.010) * metre, maybe: Float = (segment.isArm ? 0.06 : 0.020) * metre
             let lo = simd_min(segment.a, segment.b) - maybe, hi = simd_max(segment.a, segment.b) + maybe
             let x0 = max(0, Int(lo.x)), x1 = min(width - 1, Int(hi.x)), y0 = max(0, Int(lo.y)), y1 = min(height - 1, Int(hi.y))
             guard x0 <= x1, y0 <= y1 else { continue }

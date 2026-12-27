@@ -30,10 +30,20 @@ final class DepthCamera: NSObject, AVCaptureDataOutputSynchronizerDelegate {
         var errorDescription: String? { String(localized: "This sensor is not available on this iPhone.") }
     }
 
+    struct Frame {
+        let image: CVPixelBuffer
+        let depth: CVPixelBuffer            // Float32, metres
+        let calibration: AVCameraCalibrationData?
+        let fieldOfView: Float
+    }
+
     let session = AVCaptureSession()
     /// Called on `queue`. Frames that arrive while it runs are dropped.
-    var onFrame: ((CVPixelBuffer, AVDepthData) -> Void)?
+    var onFrame: ((Frame) -> Void)?
     let queue = DispatchQueue(label: "depth-frames", qos: .userInitiated)
+
+    /// Horizontal, in degrees: stands in for the calibration when the system does not deliver one.
+    private(set) var fieldOfView: Float = 70
 
     private let video = AVCaptureVideoDataOutput()
     private let depth = AVCaptureDepthDataOutput()
@@ -79,6 +89,7 @@ final class DepthCamera: NSObject, AVCaptureDataOutputSynchronizerDelegate {
             device.activeFormat = format
             device.activeDepthDataFormat = depthFormat
             device.unlockForConfiguration()
+            fieldOfView = format.videoFieldOfView
         }
         session.startRunning()
     }
@@ -93,6 +104,8 @@ final class DepthCamera: NSObject, AVCaptureDataOutputSynchronizerDelegate {
         guard let depth = data.synchronizedData(for: depth) as? AVCaptureSynchronizedDepthData, !depth.depthDataWasDropped,
               let video = data.synchronizedData(for: video) as? AVCaptureSynchronizedSampleBufferData, !video.sampleBufferWasDropped,
               let image = video.sampleBuffer.imageBuffer else { return }
-        onFrame?(image, depth.depthData.converting(toDepthDataType: kCVPixelFormatType_DepthFloat32))
+        let calibration = depth.depthData.cameraCalibrationData
+        onFrame?(Frame(image: image, depth: depth.depthData.converting(toDepthDataType: kCVPixelFormatType_DepthFloat32).depthDataMap,
+                       calibration: calibration, fieldOfView: fieldOfView))
     }
 }

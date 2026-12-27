@@ -171,6 +171,7 @@ struct Fusion {
     std::vector<Pose> keys;      // places to recover from
     int frames = 0, lost = 0;
     Camera camera{};
+    FusionInfo info{};
     std::mutex lock;
 
     explicit Fusion(FusionConfig config) : c(config), n(config.resolution), voxel(config.side / config.resolution),
@@ -280,7 +281,8 @@ struct Fusion {
         });
     }
 
-    struct Fit { bool ok = false; float inliers = 0, error = 0; Pose pose; };
+    /// inliers: share of the pixels with model behind them that agree with it; overlap: share of all pixels that agree.
+    struct Fit { bool ok = false; float inliers = 0, overlap = 0, error = 0; Pose pose; };
 
     /// Aligns the frame (camera coordinates) to the model seen from `reference`.
     Fit align(const View &frame, const View &model, const Pose &reference, const Camera &cam, Pose guess, int iterations) const {
@@ -288,7 +290,7 @@ struct Fusion {
         Fit fit;
         for (int it = 0; it < iterations; it++) {
             float reach = it < iterations / 3 ? c.truncation * 2.5f : c.truncation * 1.2f;
-            struct Sum { double a[21] = {}, b[6] = {}, error = 0; int seen = 0, hit = 0; };
+            struct Sum { double a[21] = {}, b[6] = {}, error = 0; int seen = 0, both = 0, hit = 0; };
             std::vector<Sum> sums(frame.h);
             parallel(frame.h, [&](int y) {
                 Sum &s = sums[y];
@@ -306,6 +308,7 @@ struct Fusion {
                     s.seen++;
                     int j = b * cam.w + a;
                     if (!model.ok[j]) continue;
+                    s.both++;
                     V3 gap = model.p[j] - p;
                     if (dot(gap, gap) > reach * reach) continue;
                     if (dot(toModel.turn(frame.n[i]), model.n[j]) < 0.6f) continue;
@@ -338,7 +341,7 @@ struct Fusion {
             for (auto &s : sums) {
                 for (int k = 0; k < 21; k++) t.a[k] += s.a[k];
                 for (int k = 0; k < 6; k++) t.b[k] += s.b[k];
-                t.error += s.error; t.seen += s.seen; t.hit += s.hit;
+                t.error += s.error; t.seen += s.seen; t.both += s.both; t.hit += s.hit;
             }
             if (t.hit < 120) return fit;
             double a[6][6], x[6];
@@ -347,7 +350,8 @@ struct Fusion {
             for (int r = 0; r < 6; r++) a[r][r] += t.hit * (r < 3 ? 1e-6 : 1e-4);
             if (!solve(a, t.b, x)) return fit;
             toModel = exponential(x) * toModel;
-            fit.inliers = (float)t.hit / std::max(1, t.seen);
+            fit.inliers = (float)t.hit / std::max(1, t.both);
+            fit.overlap = (float)t.hit / std::max(1, t.seen);
             fit.error = (float)std::sqrt(t.error / t.hit);
             double turn = std::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]), move = std::sqrt(x[3] * x[3] + x[4] * x[4] + x[5] * x[5]);
             if (it > iterations / 3 && turn < 1e-4 && move < 1e-5) break;
@@ -358,7 +362,8 @@ struct Fusion {
         return fit;
     }
 
-    void integrate(const std::vector<float> &depth, const std::vector<float> &facing, const FusionFrame &f) {
+    /// `object` marks the pixels of the object; the others only prove that the air before them is empty.
+    void integrate(const std::vector<float> &depth, const std::vector<uint8_t> &object, const std::vector<float> &facing, const FusionFrame &f) {
         const float trunc = c.truncation;
         const float sx = (float)f.colorWidth / f.width, sy = (float)f.colorHeight / f.height;
         parallel(n, [&](int z) {
@@ -374,7 +379,7 @@ struct Fusion {
                     float d = depth[i];
                     if (d <= 0) continue;
                     float s = d - q.z;
-                    if (s < -trunc) continue;
+                    if (s < (object[i] ? -trunc : trunc)) continue;
                     Voxel &v = at(x, y, z);
                     if (s >= trunc && v.distance == 32767 && v.weight >= 20) continue;   // known air, most of the cube
                     float value = std::min(1.f, s / trunc);
@@ -396,46 +401,130 @@ struct Fusion {
     }
 
     FusionStatus add(const FusionFrame &f);
+    std::vector<uint8_t> separate(const std::vector<float> &depth, float step, const Pose &guess, float middle) const;
     FusionMesh *extract() const;
 };
+
+/// Marks the object: everything joined to the model as it is expected now, or to the middle of the picture when
+/// there is no model yet. A table or a shirt behind the object stands still, and being larger it would win the alignment.
+std::vector<uint8_t> Fusion::separate(const std::vector<float> &depth, float step, const Pose &guess, float middle) const {
+    const int w = camera.w, h = camera.h;
+    std::vector<uint8_t> out((size_t)w * h);
+    std::vector<int> queue;
+    queue.reserve(out.size());
+    auto seed = [&](int i) { if (!out[i]) { out[i] = 1; queue.push_back(i); } };
+    if (frames) {
+        const int s = std::max(1, w / 80);
+        Camera small{camera.fx / s, camera.fy / s, (camera.cx + 0.5f) / s - 0.5f, (camera.cy + 0.5f) / s - 0.5f, w / s, h / s};
+        View v;
+        look(guess, small, v);
+        for (int y = 0; y < small.h; y++)
+            for (int x = 0; x < small.w; x++) {
+                if (!v.ok[y * small.w + x]) continue;
+                int i = (y * s + s / 2) * w + x * s + s / 2;
+                if (depth[i] > 0 && std::fabs(depth[i] - (guess * v.p[y * small.w + x]).z) < (lost ? 0.04f : 0.02f)) seed(i);
+            }
+    }
+    if ((!frames || lost) && middle > 0)
+        for (int y = h * 2 / 5; y < h * 3 / 5; y++)
+            for (int x = w * 2 / 5; x < w * 3 / 5; x++)
+                if (int i = y * w + x; depth[i] > 0 && std::fabs(depth[i] - middle) < 0.03f) seed(i);
+    const Pose back = guess.inverse();
+    const float reach = c.side / 2 * (lost ? 1.6f : 1);
+    for (size_t k = 0; k < queue.size(); k++) {
+        const int i = queue[k], x = i % w, y = i / w;
+        const float d = depth[i];
+        V3 p = back * V3{(x - camera.cx) / camera.fx * d, (y - camera.cy) / camera.fy * d, d};
+        if (std::fabs(p.x) > reach || std::fabs(p.y) > reach || std::fabs(p.z) > reach) { out[i] = 0; continue; }
+        if (x > 0 && depth[i - 1] > 0 && std::fabs(depth[i - 1] - d) < step) seed(i - 1);
+        if (x < w - 1 && depth[i + 1] > 0 && std::fabs(depth[i + 1] - d) < step) seed(i + 1);
+        if (y > 0 && depth[i - w] > 0 && std::fabs(depth[i - w] - d) < step) seed(i - w);
+        if (y < h - 1 && depth[i + w] > 0 && std::fabs(depth[i + w] - d) < step) seed(i + w);
+    }
+    return out;
+}
 
 FusionStatus Fusion::add(const FusionFrame &f) {
     const int w = f.width, h = f.height;
     camera = {f.fx, f.fy, f.cx, f.cy, w, h};
     std::vector<float> depth((size_t)w * h), facing((size_t)w * h);
 
-    // Pixels at depth edges hang in the air between the object and the background.
     const float edge = std::max(0.004f, c.truncation * 0.8f);
+    // Raw depth is full of small gaps. Left alone, each one tears a hole in the model and in the frame it is matched with.
+    std::vector<float> whole((size_t)w * h);
     parallel(h, [&](int y) {
         for (int x = 0; x < w; x++) {
             int i = y * w + x;
-            float d = f.depth[i];
-            if (!(d >= c.minDepth) || (f.exclude && f.exclude[i])) continue;
+            if (f.exclude && f.exclude[i]) continue;
+            if (float d = f.depth[i]; d >= c.minDepth) { whole[i] = d; continue; }
+            float sum = 0, lo = 100, hi = 0; int count = 0, sides = 0;
+            for (int b = -3; b <= 3; b++)
+                for (int a = -3; a <= 3; a++) {
+                    if (x + a < 0 || y + b < 0 || x + a >= w || y + b >= h) continue;
+                    int j = i + b * w + a;
+                    float d = f.depth[j];
+                    if (!(d >= c.minDepth) || (f.exclude && f.exclude[j])) continue;
+                    sum += d; count++; lo = std::min(lo, d); hi = std::max(hi, d);
+                    sides |= (a < 0 ? 1 : a > 0 ? 2 : 0) | (b < 0 ? 4 : b > 0 ? 8 : 0);
+                }
+            // Data all around and no jump in it: a gap in one surface, not the shadow beside an object.
+            if (count >= 12 && sides == 15 && hi - lo < edge * 2) whole[i] = sum / count;
+        }
+    });
+    // Pixels at depth edges hang in the air between the object and the background.
+    parallel(h, [&](int y) {
+        for (int x = 0; x < w; x++) {
+            int i = y * w + x;
+            float d = whole[i];
+            if (d <= 0) continue;
             bool clean = x > 0 && y > 0 && x < w - 1 && y < h - 1;
             for (int j : {i - 1, i + 1, i - w, i + w}) {
                 if (!clean) break;
-                // The far side of an edge is kept: it proves that the air before it is empty.
-                if (!(f.depth[j] > 0) || d - f.depth[j] > edge || f.depth[j] - d > edge) clean = false;
+                if (whole[j] > 0 && std::fabs(d - whole[j]) > edge) clean = false;
             }
             if (clean) depth[i] = d;
         }
     });
 
+    // Too little to be seen by the rest of the code, but the screen can tell what is wrong.
+    float middleDepth = 0;
+    {
+        std::vector<float> middle;
+        int covered = 0, all = 0;
+        for (int y = h * 2 / 5; y < h * 3 / 5; y += 2)
+            for (int x = w * 2 / 5; x < w * 3 / 5; x += 2, all++) {
+                int i = y * w + x;
+                if (f.exclude && f.exclude[i]) covered++;
+                else if (depth[i] > 0) middle.push_back(depth[i]);
+            }
+        info.covered = (float)covered / std::max(1, all);
+        info.known = (float)middle.size() / std::max(1, all - covered);
+        if (!middle.empty()) {
+            std::nth_element(middle.begin(), middle.begin() + middle.size() / 3, middle.end());
+            middleDepth = middle[middle.size() / 3];
+        }
+        info.distance = middleDepth;
+        info.overlap = info.error = 0;
+    }
+
+    // A first view that nothing fits to was a bad one: begin again instead of staying lost for ever.
+    if (frames && lost > 12 && frames < 30) {
+        std::fill(grid.begin(), grid.end(), Voxel{});
+        frames = lost = 0;
+    }
+
     if (!frames) {
         // The object is whatever is at the centre of the screen, closer than the background.
-        std::vector<float> middle;
-        for (int y = h * 2 / 5; y < h * 3 / 5; y += 2)
-            for (int x = w * 2 / 5; x < w * 3 / 5; x += 2)
-                if (float d = depth[y * w + x]; d > 0 && d < c.maxDepth) middle.push_back(d);
-        if ((int)middle.size() < (h / 10) * (w / 10) / 3) return FusionWaiting;
-        std::nth_element(middle.begin(), middle.begin() + middle.size() / 3, middle.end());
-        float d = middle[middle.size() / 3];
+        if (info.known < 0.33f || info.covered > 0.8f || middleDepth <= 0 || middleDepth > c.maxDepth) return FusionWaiting;
+        float d = middleDepth;
         // The visible side is known, the thickness is not: the cube starts a quarter in front of it.
         pose = Pose();
         pose.t = V3{(w / 2.f - f.cx) / f.fx * d, (h / 2.f - f.cy) / f.fy * d, d} + V3{0, 0, c.side * 0.25f};
         motion = Pose();
         keys.assign(1, pose);
     }
+
+    const std::vector<uint8_t> object = separate(depth, edge, lost || !frames ? pose : motion * pose, middleDepth);
 
     // Smoothed points and normals on a small grid for the alignment.
     struct Row { int count = 0, x0 = 1 << 20, x1 = -1; };
@@ -445,7 +534,7 @@ FusionStatus Fusion::add(const FusionFrame &f) {
     parallel(h, [&](int y) {
         for (int x = 0; x < w; x++) {
             float d = depth[y * w + x];
-            if (d <= 0 || d > c.maxDepth) continue;
+            if (!object[y * w + x] || d > c.maxDepth) continue;
             V3 p = toModel * V3{(x - f.cx) / f.fx * d, (y - f.cy) / f.fy * d, d};
             if (std::fabs(p.x) > reach || std::fabs(p.y) > reach || std::fabs(p.z) > reach) continue;
             rows[y].count++; rows[y].x0 = std::min(rows[y].x0, x); rows[y].x1 = x;
@@ -469,7 +558,9 @@ FusionStatus Fusion::add(const FusionFrame &f) {
     frame.resize(small.w, small.h);
     parallel(small.h, [&](int y) {
         for (int x = 0; x < small.w; x++) {
-            float centre = depth[std::min(h - 1, y0 + y * skip + skip / 2) * w + std::min(w - 1, x0 + x * skip + skip / 2)], sum = 0;
+            float sum = 0;
+            const int at = std::min(h - 1, y0 + y * skip + skip / 2) * w + std::min(w - 1, x0 + x * skip + skip / 2);
+            const float centre = object[at] ? depth[at] : 0;
             int count = 0;
             if (centre <= 0 || centre > c.maxDepth) continue;
             for (int b = std::max(0, y0 + y * skip - 1); b < std::min(h, y0 + (y + 1) * skip + 1); b++)
@@ -522,7 +613,7 @@ FusionStatus Fusion::add(const FusionFrame &f) {
         View model;
         Fit best;
         // Steep limits: a wrongly placed frame spoils the model, a skipped one costs nothing.
-        auto good = [&](const Fit &fit) { return fit.ok && fit.inliers > 0.45f && fit.error < c.truncation * 0.35f; };
+        auto good = [&](const Fit &fit) { return fit.ok && fit.inliers > 0.5f && fit.overlap > 0.3f && fit.error < c.truncation * 0.35f; };
         auto attempt = [&](const Pose &reference, const Pose &guess, int iterations) {
             look(reference, small, model);
             removeLocalMean(model);
@@ -533,7 +624,7 @@ FusionStatus Fusion::add(const FusionFrame &f) {
                 removeLocalMean(model);
                 fit = align(frame, model, fit.pose, small, fit.pose, 6);
             }
-            if (fit.ok && (!best.ok || fit.inliers / (fit.error + 1e-3f) > best.inliers / (best.error + 1e-3f))) best = fit;
+            if (fit.ok && (!best.ok || fit.overlap / (fit.error + 1e-3f) > best.overlap / (best.error + 1e-3f))) best = fit;
         };
         if (!lost) {
             Pose guess = motion * pose;
@@ -556,6 +647,7 @@ FusionStatus Fusion::add(const FusionFrame &f) {
                 attempt(key, key, 14);
             }
         }
+        info.overlap = best.overlap; info.error = best.error;
         if (!good(best)) { lost++; return FusionLost; }
         motion = lost ? Pose() : best.pose * pose.inverse();
         motion.normalize();
@@ -572,7 +664,7 @@ FusionStatus Fusion::add(const FusionFrame &f) {
         }
         if (fresh) keys.push_back(pose);
     }
-    integrate(depth, facing, f);
+    integrate(depth, object, facing, f);
     frames++;
     return FusionTracking;
 }
@@ -718,6 +810,7 @@ FusionStatus fusion_add(Fusion *f, const FusionFrame *frame) {
 }
 
 int fusion_frames(const Fusion *f) { return f->frames; }
+FusionInfo fusion_info(const Fusion *f) { return f->info; }
 
 void fusion_pose(const Fusion *f, float out[12]) {
     for (int i = 0; i < 3; i++) {

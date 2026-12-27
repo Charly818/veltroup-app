@@ -33,6 +33,15 @@ typedef enum {
     FusionLost = 2       // the last frame did not fit the model and was not added
 } FusionStatus;
 
+/// What the last frame looked like, to tell the user what is wrong.
+typedef struct {
+    float distance;      // metres to whatever is at the centre of the view, 0 when unknown
+    float covered;       // share of the centre hidden by the hand mask
+    float known;         // share of the rest of the centre that has depth
+    float overlap;       // share of the object that agrees with the model
+    float error;         // metres, between the two
+} FusionInfo;
+
 typedef struct {
     int vertexCount, triangleCount, textureSize;
     float *positions;    // xyz, metres, Y up
@@ -47,6 +56,7 @@ void fusion_destroy(Fusion *);
 FusionStatus fusion_add(Fusion *, const FusionFrame *);
 /// Frames that were added to the model.
 int fusion_frames(const Fusion *);
+FusionInfo fusion_info(const Fusion *);
 /// Row-major 3x4 transform from the model to the camera of the last added frame.
 void fusion_pose(const Fusion *, float out[12]);
 /// The model as the sensor sees it now. RGBA, transparent where there is no model.

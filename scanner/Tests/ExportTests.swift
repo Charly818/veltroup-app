@@ -78,8 +78,13 @@ final class ExportTests: XCTestCase {
     func testHandheldFusionMakesAModel() throws {
         let width = 320, height = 240, focal: Float = 300
         let radii = SIMD3<Float>(0.05, 0.035, 0.03)
-        let fusion = fusion_create(DepthSensor.face.fusion)!
-        defer { fusion_destroy(fusion) }
+        // The same path as on the phone, with what broke it there: a surface close behind the object and gaps in the depth.
+        var results: [FusionWorker.Result] = []
+        let worker = FusionWorker(sensor: .face) { results.append($0) }
+        var image: CVPixelBuffer?, map: CVPixelBuffer?
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &image)
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_DepthFloat32, nil, &map)
+        let picture = try XCTUnwrap(image), distances = try XCTUnwrap(map)
         var depth = [Float](repeating: 0, count: width * height), color = [UInt8](repeating: 0, count: width * height * 4)
         for step in 0..<80 {
             let turn = simd_quatf(angle: Float(step) * 2 * .pi / 72, axis: simd_normalize(SIMD3(1, 0.3, 0)))
@@ -89,29 +94,32 @@ final class ExportTests: XCTestCase {
                     let ray = SIMD3((Float(x) - 159.5) / focal, (Float(y) - 119.5) / focal, 1)
                     let o = turn.inverse.act(SIMD3(0, 0, -0.3)) / radii, d = turn.inverse.act(ray) / radii
                     let a = simd_dot(d, d), b = simd_dot(o, d), root = b * b - a * (simd_dot(o, o) - 1), i = y * width + x
-                    guard root > 0 else { depth[i] = 0.8; color[i * 4] = 20; color[i * 4 + 1] = 20; color[i * 4 + 2] = 20; continue }
+                    guard root > 0 else { depth[i] = 0.42; color[i * 4] = UInt8(100 + 50 * sin(Float(x) * 0.2)); color[i * 4 + 1] = 90; color[i * 4 + 2] = 90; continue }
                     depth[i] = (-b - root.squareRoot()) / a
                     let p = (o + d * depth[i]) * radii
                     color[i * 4] = UInt8(130 + 60 * sin(p.x * 150)); color[i * 4 + 1] = UInt8(130 + 60 * sin(p.y * 170 + 1))
                     color[i * 4 + 2] = UInt8(130 + 60 * sin(p.z * 190 + p.x * 90))
                 }
             }
-            let status = depth.withUnsafeBufferPointer { depth in
-                color.withUnsafeBufferPointer { color in
-                    var frame = FusionFrame(depth: depth.baseAddress, width: 320, height: 240, fx: focal, fy: focal, cx: 159.5, cy: 119.5,
-                                            bgra: color.baseAddress, colorWidth: 320, colorHeight: 240, colorStride: 1280, exclude: nil)
-                    return fusion_add(fusion, &frame)
-                }
+            var gap = step * 7
+            while gap < width * (height - 4) {
+                for v in 0..<4 { for u in 0..<4 { depth[min(depth.count - 1, gap + v * width + u)] = .nan } }
+                gap += 211
             }
-            XCTAssertEqual(status, FusionTracking, "frame \(step)")
+            CVPixelBufferLockBaseAddress(picture, []); CVPixelBufferLockBaseAddress(distances, [])
+            for y in 0..<height {
+                color.withUnsafeBytes { _ = memcpy(CVPixelBufferGetBaseAddress(picture)! + y * CVPixelBufferGetBytesPerRow(picture), $0.baseAddress! + y * width * 4, width * 4) }
+                depth.withUnsafeBytes { _ = memcpy(CVPixelBufferGetBaseAddress(distances)! + y * CVPixelBufferGetBytesPerRow(distances), $0.baseAddress! + y * width * 4, width * 4) }
+            }
+            CVPixelBufferUnlockBaseAddress(picture, []); CVPixelBufferUnlockBaseAddress(distances, [])
+            worker.add(.init(image: picture, depth: distances, calibration: nil, fieldOfView: 2 * atan(Float(width) / 2 / focal) * 180 / .pi))
+            XCTAssertEqual(results.last?.status, FusionTracking, "frame \(step)")
         }
-        let mesh = try XCTUnwrap(fusion_extract(fusion))
-        defer { fusion_mesh_free(mesh) }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("handheld.usdz")
-        try USDZWriter.data(mesh.pointee).write(to: file)
+        XCTAssertTrue(try worker.save(to: file))
 
         let loaded = try USDZLoader.load(file)
-        XCTAssertEqual(loaded.triangleCount, Int(mesh.pointee.triangleCount))
+        XCTAssertGreaterThan(loaded.triangleCount, 1000)
         XCTAssertNotNil(loaded.parts.first?.baseColor)
         XCTAssertEqual(loaded.parts.first?.uvs.isEmpty, false)
         let sorted = [loaded.size.x, loaded.size.y, loaded.size.z].sorted()
@@ -119,6 +127,7 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(loaded.size.y, 0.10, accuracy: 0.003)
         XCTAssertEqual(sorted[0], 0.06, accuracy: 0.004)
         if let folder = ProcessInfo.processInfo.environment["EXPORT_DIR"] {
+            try worker.recording.write(to: URL(fileURLWithPath: folder).appendingPathComponent("handheld.scan3d"))
             for format in ExportFormat.allCases {
                 let out = try ModelExporter.export(usdz: file, as: format, name: "handheld", realSize: nil)
                 let target = URL(fileURLWithPath: folder).appendingPathComponent(out.lastPathComponent)

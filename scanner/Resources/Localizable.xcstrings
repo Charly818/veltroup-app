@@ -387,6 +387,17 @@
         }
       }
     },
+    "Frames in the model: %lld · distance: %lld cm": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадрів у моделі: %1$lld · відстань: %2$lld см"
+          }
+        }
+      }
+    },
     "Glass, mirrors, chrome and plain glossy surfaces scan badly.": {
       "extractionState": "manual",
       "localizations": {
@@ -827,6 +838,17 @@
         }
       }
     },
+    "Share sensor data": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поділитися даними датчика"
+          }
+        }
+      }
+    },
     "Some photos did not match, so part of the object may be missing.": {
       "extractionState": "manual",
       "localizations": {
@@ -937,6 +959,17 @@
         }
       }
     },
+    "The hand covers the object. Hold it by the edge.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рука закриває предмет. Візьми його за край."
+          }
+        }
+      }
+    },
     "The iPhone lost its position. Try again with more light and slower movement.": {
       "extractionState": "manual",
       "localizations": {
@@ -981,6 +1014,28 @@
         }
       }
     },
+    "The sensor does not see this surface. It is too close, or it is black, shiny or transparent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчик не бачить цієї поверхні. Вона заблизько або чорна, блискуча чи прозора."
+          }
+        }
+      }
+    },
+    "The sensor sends no data. Close other camera apps and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчик не дає даних. Закрий інші програми з камерою і спробуй знову."
+          }
+        }
+      }
+    },
     "This sensor is not available on this iPhone.": {
       "extractionState": "manual",
       "localizations": {
@@ -1003,6 +1058,17 @@
         }
       }
     },
+    "Too close. Move the object away.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблизько. Відсунь предмет."
+          }
+        }
+      }
+    },
     "Too close. Step back.": {
       "extractionState": "manual",
       "localizations": {
@@ -1021,6 +1087,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Надто темно. Додай світла."
+          }
+        }
+      }
+    },
+    "Too far. Bring the object closer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Задалеко. Піднеси предмет ближче."
           }
         }
       }

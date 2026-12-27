@@ -42,6 +42,10 @@ jobs:
           NODE_PATH=/tmp/gltf/node_modules node -e '
             require("gltf-validator").validateBytes(new Uint8Array(require("fs").readFileSync(process.argv[1]))).then(r => {
               console.log(JSON.stringify(r.issues, null, 1)); process.exit(r.issues.numErrors ? 1 : 0) })' "$EXPORT_DIR/box.glb"
+      - name: Replay the sensor recording
+        run: |
+          clang++ -O3 -std=c++17 -dynamiclib -I Fusion Fusion/Fusion.cpp -o /tmp/libfusion.dylib
+          /tmp/venv/bin/python scripts/replay.py "$EXPORT_DIR/handheld.scan3d" /tmp/libfusion.dylib | tail -4
       - name: Screenshots
         run: |
           APP=build/sim/Build/Products/Debug-iphonesimulator/Scanner.app

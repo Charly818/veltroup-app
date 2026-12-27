@@ -9,6 +9,7 @@ struct HandheldScreen: View {
     @State private var scanner = HandheldScanner(sensor: DepthSensor.available.first ?? .lidar)
     @State private var confirmCancel = false
     @State private var tooLittle = false
+    @State private var recording: Recording?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -18,7 +19,12 @@ struct HandheldScreen: View {
                 }
                 .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle).tint(.white)
                 Spacer()
-                if DepthSensor.available.count > 1 {
+                if scanner.phase == .scanning {
+                    Button("Share sensor data", systemImage: "square.and.arrow.up") {
+                        Task { recording = await scanner.recording().map(Recording.init) }
+                    }
+                    .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle).tint(.white)
+                } else if DepthSensor.available.count > 1 {
                     Picker("Sensor", selection: $scanner.sensor) {
                         Text("LiDAR").tag(DepthSensor.lidar)
                         Text("Face ID camera").tag(DepthSensor.face)
@@ -28,9 +34,13 @@ struct HandheldScreen: View {
                 }
             }
             camera
+            if scanner.phase == .scanning {
+                Text("Frames in the model: \(scanner.frames) · distance: \(Int((scanner.distance * 100).rounded())) cm")
+                    .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+            }
             Text(hint)
                 .font(.callout.weight(.medium))
-                .foregroundStyle(scanner.isLost ? .yellow : .primary)
+                .foregroundStyle(scanner.isLost || scanner.problem != nil ? .yellow : .primary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 60)
             actions
@@ -44,6 +54,7 @@ struct HandheldScreen: View {
             UIApplication.shared.isIdleTimerDisabled = false
             scanner.close()
         }
+        .sheet(item: $recording) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
         .confirmationDialog("Stop scanning?", isPresented: $confirmCancel, titleVisibility: .visible) {
             Button("Stop and delete the scan", role: .destructive) { onEnd(false) }
             Button("Continue scanning", role: .cancel) {}
@@ -92,9 +103,20 @@ struct HandheldScreen: View {
                 ? "Prop the iPhone up with the screen facing you. Hold the object in the circle, 25–35 cm away."
                 : "iPhone in one hand, object in the other. Hold it in the circle, 30–40 cm away. LiDAR sees only large shapes, from about 10 cm."
         case .scanning:
-            if scanner.isWaiting { "Hold the object in the circle." }
+            if let problem = scanner.problem { explain(problem) }
+            else if scanner.isWaiting { "Hold the object in the circle." }
             else if scanner.isLost { "Lost the object. Turn it back to a side that is already on the model." }
             else { "Turn slowly and show every side. Change your grip so that the parts under your fingers are seen." }
+        }
+    }
+
+    private func explain(_ problem: HandheldScanner.Problem) -> LocalizedStringKey {
+        switch problem {
+        case .silent: "The sensor sends no data. Close other camera apps and try again."
+        case .covered: "The hand covers the object. Hold it by the edge."
+        case .noDepth: "The sensor does not see this surface. It is too close, or it is black, shiny or transparent."
+        case .tooClose: "Too close. Move the object away."
+        case .tooFar: "Too far. Bring the object closer."
         }
     }
 
@@ -121,6 +143,19 @@ struct HandheldScreen: View {
             } catch { tooLittle = true }
         }
     }
+}
+
+private struct Recording: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 private struct CameraPreview: UIViewRepresentable {
