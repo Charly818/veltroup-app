@@ -530,6 +530,17 @@
         }
       }
     },
+    "No access to the camera. Allow it in Settings → Apps → 3D Scan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає доступу до камери. Дозволь його в Параметри → Програми → 3D Scan."
+          }
+        }
+      }
+    },
     "No scans yet": {
       "extractionState": "manual",
       "localizations": {

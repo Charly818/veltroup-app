@@ -1,3 +1,4 @@
+import AVFoundation
 import RealityKit
 import SwiftUI
 
@@ -40,7 +41,7 @@ struct CaptureScreen: View {
                 controls(session)
             }
         }
-        .task { start() }
+        .task { await start() }
         .onChange(of: session?.state) { _, state in
             switch state {
             case .completed:
@@ -54,7 +55,7 @@ struct CaptureScreen: View {
         .onChange(of: session?.userCompletedScanPass) { _, done in
             if done == true { review() }
         }
-        .sheet(isPresented: $showReview, onDismiss: { if session?.isPaused == true { session?.resume() } }) {
+        .sheet(isPresented: $showReview, onDismiss: resume) {
             if let session { PassReview(session: session) { showReview = false } }
         }
         .confirmationDialog("Stop scanning?", isPresented: $confirmCancel, titleVisibility: .visible) {
@@ -62,7 +63,7 @@ struct CaptureScreen: View {
             Button("Continue scanning", role: .cancel) {}
         }
         .alert("Scanning stopped", isPresented: .init(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { discard() }
+            Button("OK") { endAfterFailure() }
         } message: { Text(error ?? "") }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -155,8 +156,12 @@ struct CaptureScreen: View {
         }
     }
 
-    private func start() {
+    private func start() async {
         guard session == nil else { return }
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            error = String(localized: "No access to the camera. Allow it in Settings → Apps → 3D Scan.")
+            return
+        }
         var configuration = ObjectCaptureSession.Configuration()
         configuration.checkpointDirectory = scan.checkpoints
         let new = ObjectCaptureSession()
@@ -167,6 +172,21 @@ struct CaptureScreen: View {
     private func review() {
         session?.pause()
         showReview = true
+    }
+
+    /// "Build model" also closes the sheet, and a finishing session must not be resumed.
+    private func resume() {
+        guard let session, session.isPaused, session.state != .finishing, session.state != .completed else { return }
+        session.resume()
+    }
+
+    /// A failure in the middle of a long scan still leaves enough photos for a model.
+    private func endAfterFailure() {
+        if let session, session.numberOfShotsTaken >= Self.minimumShots, scan.hasPhotos {
+            close(finished: true)
+        } else {
+            discard()
+        }
     }
 
     private func discard() {

@@ -1,0 +1,65 @@
+name: Scanner iOS build to TestFlight
+# Starts by hand, or when scanner/release.txt changes. Signing comes from the Expo account (EXPO_TOKEN),
+# no Expo build quota is used. Only uploads to App Store Connect; testers and review stay manual.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-ohfw9z]
+    paths: ['scanner/release.txt']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: scanner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: brew install xcodegen && xcodegen
+      - name: Prepare signing
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node scripts/prepare-signing.mjs signing
+      - name: Import certificate and profile
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"; PASS=$(uuidgen)
+          security create-keychain -p "$PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN"
+          security import signing/dist.p12 -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$PASS" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; mkdir -p "$DIR"
+          cp signing/profile.mobileprovision "$DIR/scan3d.mobileprovision"
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Scanner.xcodeproj -scheme Scanner -destination 'generic/platform=iOS' \
+            -archivePath build/Scanner.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" | xcbeautify --quieter
+          cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>teamID</key><string>$APPLE_TEAM_ID</string>
+          <key>provisioningProfiles</key><dict><key>com.ch4r1y.scan3d</key><string>$PROFILE_NAME</string></dict>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Scanner.xcarchive -exportPath build/ipa -exportOptionsPlist build/export.plist
+          ls -la build/ipa
+      - name: Upload to TestFlight
+        run: |
+          if [ -z "$ASC_APP_ID" ]; then echo "::warning::No app record in App Store Connect, upload skipped"; exit 0; fi
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "signing/AuthKey_$ASC_KEY_ID.p8" ~/.appstoreconnect/private_keys/
+          xcrun altool --upload-app --type ios --file build/ipa/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Remove signing material
+        if: always()
+        run: rm -rf signing ~/.appstoreconnect/private_keys "$RUNNER_TEMP/build.keychain-db"
