@@ -1,1 +1,1 @@
-0.2.1 background and gaps in depth
+0.2.2 only the object, checked against the model
