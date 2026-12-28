@@ -35,7 +35,11 @@ struct HandheldScreen: View {
             }
             camera
             if scanner.phase == .scanning {
-                Text("Frames in the model: \(scanner.frames) · distance: \(Int((scanner.distance * 100).rounded())) cm")
+                Group {
+                    if scanner.distance > 0 {
+                        Text("Frames in the model: \(scanner.frames) · distance: \(Int((scanner.distance * 100).rounded())) cm")
+                    } else { Text("Frames in the model: \(scanner.frames) · no distance") }
+                }
                     .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }
             Text(hint)
@@ -101,7 +105,7 @@ struct HandheldScreen: View {
         case .aiming:
             scanner.sensor == .face
                 ? "Prop the iPhone up with the screen facing you. Hold the object in the circle, 25–35 cm away."
-                : "iPhone in one hand, object in the other. Hold it in the circle, 30–40 cm away. LiDAR sees only large shapes, from about 10 cm."
+                : "LiDAR gives a rough shape only. Hold a matte, light object of 15 cm or more in the circle, 30–40 cm away. Thin things like a phone need the Face ID camera."
         case .scanning:
             if let problem = scanner.problem { explain(problem) }
             else if scanner.isWaiting { "Hold the object in the circle." }
@@ -116,7 +120,7 @@ struct HandheldScreen: View {
         case .covered: "The hand covers the object. Hold it by the edge."
         case .noDepth: "The sensor does not see this surface. It is too close, or it is black, shiny or transparent."
         case .tooClose: "Too close. Move the object away."
-        case .tooFar: "Too far. Bring the object closer."
+        case .tooFar: "The sensor sees only what is behind the object. Bring the object closer. Black, shiny and transparent things do not work."
         }
     }
 

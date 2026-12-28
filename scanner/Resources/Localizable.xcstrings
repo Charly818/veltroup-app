@@ -398,6 +398,17 @@
         }
       }
     },
+    "Frames in the model: %lld · no distance": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадрів у моделі: %lld · відстань невідома"
+          }
+        }
+      }
+    },
     "Glass, mirrors, chrome and plain glossy surfaces scan badly.": {
       "extractionState": "manual",
       "localizations": {
@@ -493,6 +504,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Лідар"
+          }
+        }
+      }
+    },
+    "LiDAR gives a rough shape only. Hold a matte, light object of 15 cm or more in the circle, 30–40 cm away. Thin things like a phone need the Face ID camera.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лідар дає лише грубу форму. Тримай у колі матовий світлий предмет від 15 см, за 30–40 см. Для тонких речей, як-от телефон, вибери камеру Face ID."
           }
         }
       }
@@ -1025,6 +1047,17 @@
         }
       }
     },
+    "The sensor sees only what is behind the object. Bring the object closer. Black, shiny and transparent things do not work.": {
+      "extractionState": "manual",
+      "localizations": {
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчик бачить лише те, що позаду предмета. Піднеси предмет ближче. Чорні, блискучі й прозорі речі не виходять."
+          }
+        }
+      }
+    },
     "The sensor sends no data. Close other camera apps and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -1087,17 +1120,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Надто темно. Додай світла."
-          }
-        }
-      }
-    },
-    "Too far. Bring the object closer.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Задалеко. Піднеси предмет ближче."
           }
         }
       }
@@ -1230,17 +1252,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ширина"
-          }
-        }
-      }
-    },
-    "iPhone in one hand, object in the other. Hold it in the circle, 30–40 cm away. LiDAR sees only large shapes, from about 10 cm.": {
-      "extractionState": "manual",
-      "localizations": {
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone в одній руці, предмет у другій. Тримай його в колі, за 30–40 см. Лідар бачить лише великі форми, приблизно від 10 см."
           }
         }
       }

@@ -56,7 +56,10 @@ final class HandheldScanner {
             Task { @MainActor in self?.show(result) }
         }
         self.worker = worker
-        camera.queue.async { [camera] in camera.onFrame = worker.add }
+        camera.queue.async { [camera] in
+            camera.lockColors(true)
+            camera.onFrame = worker.add
+        }
         phase = .scanning
         Task { [weak self, weak worker] in
             try? await Task.sleep(for: .seconds(3))
@@ -77,6 +80,7 @@ final class HandheldScanner {
     /// Back to aiming, the collected data is dropped.
     func restart() {
         clear()
+        camera.queue.async { [camera] in camera.lockColors(false) }
         phase = .aiming
     }
 

@@ -401,6 +401,7 @@ struct Fusion {
     }
 
     FusionStatus add(const FusionFrame &f);
+    bool confirmed(const Pose &at, const std::vector<float> &depth, const FusionFrame &f) const;
     std::vector<uint8_t> separate(const std::vector<float> &depth, float step, const Pose &guess, float middle) const;
     FusionMesh *extract() const;
 };
@@ -435,13 +436,52 @@ std::vector<uint8_t> Fusion::separate(const std::vector<float> &depth, float ste
         const int i = queue[k], x = i % w, y = i / w;
         const float d = depth[i];
         V3 p = back * V3{(x - camera.cx) / camera.fx * d, (y - camera.cy) / camera.fy * d, d};
-        if (std::fabs(p.x) > reach || std::fabs(p.y) > reach || std::fabs(p.z) > reach) { out[i] = 0; continue; }
+        if (std::fabs(p.x) > reach || std::fabs(p.y) > reach || std::fabs(p.z) > reach || d > c.maxDepth) { out[i] = 0; continue; }
         if (x > 0 && depth[i - 1] > 0 && std::fabs(depth[i - 1] - d) < step) seed(i - 1);
         if (x < w - 1 && depth[i + 1] > 0 && std::fabs(depth[i + 1] - d) < step) seed(i + 1);
         if (y > 0 && depth[i - w] > 0 && std::fabs(depth[i - w] - d) < step) seed(i - w);
         if (y < h - 1 && depth[i + w] > 0 && std::fabs(depth[i + w] - d) < step) seed(i + w);
     }
     return out;
+}
+
+/// The other way round: is everything that the model should show from here really in the picture? Alignment alone
+/// is happy with any floor, bag or palm that offers a matching patch.
+bool Fusion::confirmed(const Pose &at, const std::vector<float> &depth, const FusionFrame &f) const {
+    const int w = f.width, h = f.height, s = std::max(1, w / 80);
+    Camera small{f.fx / s, f.fy / s, (f.cx + 0.5f) / s - 0.5f, (f.cy + 0.5f) / s - 0.5f, w / s, h / s};
+    View v;
+    look(at, small, v);
+    int agree = 0, through = 0, before = 0;
+    double gap[3] = {};
+    std::vector<V3> colors;
+    for (int y = 0; y < small.h; y++)
+        for (int x = 0; x < small.w; x++) {
+            const int j = y * small.w + x, u = x * s + s / 2, t = y * s + s / 2;
+            const float d = depth[t * w + u];
+            if (!v.ok[j] || d <= 0 || dot(at.turn(v.n[j]), unit(at * v.p[j])) > -0.3f) continue;      // steep parts are noisy
+            const float off = d - (at * v.p[j]).z;
+            if (off > c.truncation) { through++; continue; }
+            if (off < -c.truncation) { before++; continue; }
+            agree++;
+            if (f.bgra) {
+                const uint8_t *px = f.bgra + (size_t)(t * f.colorHeight / h) * f.colorStride + u * f.colorWidth / w * 4;
+                V3 difference;
+                for (int k = 0; k < 3; k++) gap[k] += (&difference.x)[k] = (px[2 - k] - v.rgb[j * 3 + k]) / 255.f;
+                colors.push_back(difference);
+            }
+        }
+    if (agree < 12) return false;
+    // Something in front may be a hand that was not recognised, so it counts less than a view right through the model.
+    if (through + before * 0.4f > agree * 0.35f) return false;
+    double color = 0;
+    for (double g : gap) color = std::max(color, std::fabs(g / agree));
+    if (color > 0.2) return false;
+    // After a loss the shape alone is not enough: the back of a phone fits its front just as well.
+    if (!lost || colors.empty()) return true;
+    double pattern = 0;
+    for (V3 q : colors) for (int k = 0; k < 3; k++) pattern += std::fabs((&q.x)[k] - gap[k] / agree);
+    return pattern / colors.size() / 3 < 0.07;
 }
 
 FusionStatus Fusion::add(const FusionFrame &f) {
@@ -648,7 +688,7 @@ FusionStatus Fusion::add(const FusionFrame &f) {
             }
         }
         info.overlap = best.overlap; info.error = best.error;
-        if (!good(best)) { lost++; return FusionLost; }
+        if (!good(best) || !confirmed(best.pose, depth, f)) { lost++; return FusionLost; }
         motion = lost ? Pose() : best.pose * pose.inverse();
         motion.normalize();
         // A jump that no hand can make means a wrong match.

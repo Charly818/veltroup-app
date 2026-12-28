@@ -1,7 +1,7 @@
 import AVFoundation
 
 enum DepthSensor: String, CaseIterable, Identifiable {
-    case lidar, face
+    case face, lidar         // the more exact one first, it is preselected
     var id: String { rawValue }
 
     var device: AVCaptureDevice? {
@@ -17,7 +17,7 @@ enum DepthSensor: String, CaseIterable, Identifiable {
     /// Published errors: about 1 cm for LiDAR, 0.2–1 mm for the Face ID camera.
     var fusion: FusionConfig {
         switch self {
-        case .lidar: FusionConfig(resolution: 128, side: 0.36, truncation: 0.015, minDepth: 0.15, maxDepth: 0.8)
+        case .lidar: FusionConfig(resolution: 128, side: 0.36, truncation: 0.015, minDepth: 0.15, maxDepth: 0.55)
         case .face: FusionConfig(resolution: 176, side: 0.28, truncation: 0.006, minDepth: 0.12, maxDepth: 0.6)
         }
     }
@@ -89,9 +89,20 @@ final class DepthCamera: NSObject, AVCaptureDataOutputSynchronizerDelegate {
             device.activeFormat = format
             device.activeDepthDataFormat = depthFormat
             device.unlockForConfiguration()
+            lockColors(false)
             fieldOfView = format.videoFieldOfView
         }
         session.startRunning()
+    }
+
+    /// Locked while scanning: the colours of one object must not depend on what else is in the picture.
+    func lockColors(_ locked: Bool) {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device, (try? device.lockForConfiguration()) != nil else { return }
+        defer { device.unlockForConfiguration() }
+        let exposure: AVCaptureDevice.ExposureMode = locked ? .locked : .continuousAutoExposure
+        let balance: AVCaptureDevice.WhiteBalanceMode = locked ? .locked : .continuousAutoWhiteBalance
+        if device.isExposureModeSupported(exposure) { device.exposureMode = exposure }
+        if device.isWhiteBalanceModeSupported(balance) { device.whiteBalanceMode = balance }
     }
 
     func stop() {

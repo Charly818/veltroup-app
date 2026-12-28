@@ -5,6 +5,8 @@
 //       skip=3      the phone keeps up with every third frame only
 //       blind=1     the hand is not recognised at all, blind=0.5 in half of the frames
 //       arm=1       a forearm that stays put while the wrist turns
+//       flat=1      a phone 1.5 cm thick instead of the toy
+//       gone=1      after 60% of the time the object is taken away, only the background stays; gone=2 a plain box comes instead
 //       holes=0.1   share of the depth image without data
 #include "Fusion.h"
 #include <algorithm>
@@ -22,7 +24,7 @@ static P operator+(P a, P b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 static P operator*(P a, double s) { return {a.x * s, a.y * s, a.z * s}; }
 static double len(P a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
 static double sz = 0.12;     // object height
-static bool hand = false;
+static bool hand = false, flat = false;
 
 static double box(P p, P c, P h, double r) {
     double x = std::fabs(p.x - c.x) - h.x + r, y = std::fabs(p.y - c.y) - h.y + r, z = std::fabs(p.z - c.z) - h.z + r;
@@ -31,6 +33,7 @@ static double box(P p, P c, P h, double r) {
 static double ball(P p, P c, double r) { return len({p.x - c.x, p.y - c.y, p.z - c.z}) - r; }
 /// A toy of unit height: body, head with a nose, two different arms, feet.
 static double toy(P q) {
+    if (flat) return std::min(box(q, {0, 0, 0}, {0.24 * sz, 0.5 * sz, 0.0075}, 0.005), box(q, {-0.11 * sz, -0.33 * sz, -0.007}, {0.09 * sz, 0.1 * sz, 0.003}, 0.002));
     P p = q * (1 / sz);
     double d = box(p, {0, 0.05, 0}, {0.2, 0.24, 0.14}, 0.06);
     d = std::min(d, ball(p, {0.02, -0.32, 0}, 0.18));
@@ -50,11 +53,12 @@ static void paint(P q, double c[3]) {
 int main(int argc, char **argv) {
     bool lidar = argc > 1 && !std::strcmp(argv[1], "lidar");
     if (argc > 2) sz = std::atof(argv[2]);
-    double back = 0, blind = 0, holes = 0; int skip = 1; bool arm = false;
+    double back = 0, blind = 0, holes = 0; int skip = 1, gone = 0; bool arm = false;
     while (argc > 1 && std::strchr(argv[argc - 1], '=')) {
         std::string a = argv[--argc]; double v = std::atof(a.c_str() + a.find('=') + 1);
         if (a[0] == 'b' && a[1] == 'a') back = v; else if (a[0] == 'b') blind = v;
         else if (a[0] == 's') skip = (int)v; else if (a[0] == 'a') arm = v > 0; else if (a[0] == 'h') holes = v;
+        else if (a[0] == 'f') flat = v > 0; else if (a[0] == 'g') gone = (int)v;
     }
     hand = argc > 3 && !std::strcmp(argv[3], "hand");
     const int W = lidar ? 320 : 640, H = lidar ? 240 : 480;
@@ -62,11 +66,11 @@ int main(int argc, char **argv) {
     // Published numbers: TrueDepth errors 0.2-1 mm, LiDAR about 1 cm with a depth image smoothed from a few hundred points.
     const double noise = lidar ? 0.004 : 0.0006;
     const int blur = lidar ? 6 : 1;
-    FusionConfig cfg = lidar ? FusionConfig{128, 0.36f, 0.015f, 0.15f, 0.8f} : FusionConfig{176, 0.28f, 0.006f, 0.12f, 0.6f};
+    FusionConfig cfg = lidar ? FusionConfig{128, 0.36f, 0.015f, 0.15f, 0.55f} : FusionConfig{176, 0.28f, 0.006f, 0.12f, 0.6f};
     Fusion *f = fusion_create(cfg);
     const int frames = 420;
     double worst = 0, last = 0, ms = 0;
-    int lostCount = 0;
+    int lostCount = 0, wrong = 0;
     bool first = true;
     std::vector<float> depth(W * H), clean(W * H);
     std::vector<uint8_t> bgra(W * H * 4), mask(W * H);
@@ -79,6 +83,7 @@ int main(int argc, char **argv) {
         double ty = 0.01 * std::sin(k * 0.11), tx = 0.012 * std::sin(k * 0.07), tz = D + 0.01 * std::sin(k * 0.05);
         double a = std::cos(yaw), b = std::sin(yaw), c = std::cos(pitch), s = std::sin(pitch);
         double R[9] = {a, 0, b, s * b, c, -s * a, -c * b, s, c * a};    // object -> camera, Rx(pitch) Ry(yaw)
+        const bool away = gone && k > frames * 0.6;
         auto work = [&](int y0, int y1) {
             for (int y = y0; y < y1; y++)
                 for (int x = 0; x < W; x++) {
@@ -90,15 +95,16 @@ int main(int argc, char **argv) {
                     for (int st = 0; st < 90 && z < tz + 0.8 * sz; st++) {
                         P q = d * z + P{-tx, -ty, -tz};
                         P o{R[0] * q.x + R[3] * q.y + R[6] * q.z, R[1] * q.x + R[4] * q.y + R[7] * q.z, R[2] * q.x + R[5] * q.y + R[8] * q.z};
-                        double v = toy(o), hv = 1;
-                        if (hand) {   // fingers around the legs, re-gripped at half time to the head
+                        double v = !away ? toy(o) : gone == 1 ? 1 : box(o, {0, 0, 0}, {0.4 * sz, 0.3 * sz, 0.2 * sz}, 0.01), hv = 1;
+                        if (hand && !(away && gone == 1)) {   // fingers around the legs, re-gripped at half time to the head
                             double yy = k < frames / 2 ? 0.42 * sz : -0.42 * sz;
                             hv = box(o, {0.12 * sz, yy, 0}, {0.16 * sz, 0.05 * sz, 0.24 * sz}, 0.04 * sz);
                         }
                         if (std::min(v, hv) < 0.0001) {
                             hit = true; skin = hv < v;
                             double col[3] = {225, 170, 140};
-                            if (!skin) paint(o, col);
+                            if (!skin && !away) paint(o, col);
+                            if (!skin && away) col[0] = col[1] = col[2] = 235;
                             // a fixed lamp from above: brightness changes while turning
                             double e = 1e-4, gy = 0;
                             { P o2 = o + P{R[3], R[4], R[5]} * e; gy = (toy(o2) - v) / e; }
@@ -152,6 +158,7 @@ int main(int argc, char **argv) {
         auto t0 = std::chrono::steady_clock::now();
         FusionStatus st = fusion_add(f, &fr);
         ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        if (away) { wrong += st == FusionTracking; continue; }
         if (st != FusionTracking) { lostCount++; continue; }
         float m[12]; fusion_pose(f, m);                  // model -> camera
         // model -> object must stay constant; measure how far it wanders
@@ -179,6 +186,7 @@ int main(int argc, char **argv) {
     double ex = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::printf("%s object %.0f mm%s: lost %d/%d, drift worst %.1f end %.1f mm, %.0f ms/frame, extract %.0f ms\n", lidar ? "LiDAR" : "TrueDepth",
                 sz * 1000, hand ? " in hand" : "", lostCount, (frames + skip - 1) / skip, worst * 1000, last * 1000, ms * skip / frames, ex);
+    if (gone) std::printf("  %d frames of something else were added\n", wrong);
     if (!mesh) { std::puts("no mesh"); return 1; }
     // mesh -> object by the middle pose
     double sum = 0, sq = 0; std::vector<double> err; double cerr = 0;

@@ -15,7 +15,7 @@ class Frame(C.Structure):
 class Info(C.Structure): _fields_ = [(n, F) for n in ("distance", "covered", "known", "overlap", "error")]
 
 # The same numbers as DepthSensor.fusion in the app.
-CONFIGS = {"lidar": Config(128, 0.36, 0.015, 0.15, 0.8), "face": Config(176, 0.28, 0.006, 0.12, 0.6)}
+CONFIGS = {"lidar": Config(128, 0.36, 0.015, 0.15, 0.55), "face": Config(176, 0.28, 0.006, 0.12, 0.6)}
 
 
 def frames(path):
