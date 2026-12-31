@@ -5,8 +5,35 @@ on:
       runner:
         description: macOS runner label (macos-26 arm64, or macos-26-intel when arm64 queue is full)
         default: macos-26
+      submit:
+        description: upload to TestFlight after building
+        type: boolean
+        default: true
+      from_run:
+        description: skip building and upload the ipa of this earlier run id
+        default: ''
+permissions:
+  actions: read
+  contents: read
 jobs:
+  upload:
+    if: inputs.from_run != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: 1
+      RUN_ID: ${{ inputs.from_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: gh run download "$RUN_ID" --repo ${{ github.repository }} -n app-ipa -D .
+      - run: npm ci
+      - run: npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
   build:
+    if: inputs.from_run == ''
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 150
     env:
@@ -27,6 +54,7 @@ jobs:
       - name: Build (local on this Mac, uses EAS credentials)
         run: npx -y eas-cli@latest build -p ios --profile production --local --non-interactive --output app.ipa
       - name: Submit to TestFlight
+        if: inputs.submit
         run: npx -y eas-cli@latest submit -p ios --profile production --path app.ipa --non-interactive
       - uses: actions/upload-artifact@v4
         if: always()
