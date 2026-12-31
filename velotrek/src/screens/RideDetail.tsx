@@ -160,7 +160,8 @@ function Content({ ride, badges, onClose, mapTheme }: {
             onPress={shareGpx} accessibilityLabel="Файл GPX">
             <Text style={[styles.actionText, { color: C.text }]}>GPX</Text>
           </Pressable>
-          <Pressable style={[styles.action, { backgroundColor: 'rgba(255,77,94,0.14)', flex: 0, paddingHorizontal: 18 }]} onPress={remove}>
+          <Pressable style={[styles.action, { backgroundColor: 'rgba(255,77,94,0.14)', flex: 0, paddingHorizontal: 18 }]} onPress={remove}
+            accessibilityLabel="Видалити поїздку">
             <Ionicons name="trash-outline" size={18} color={C.danger} />
           </Pressable>
         </View>

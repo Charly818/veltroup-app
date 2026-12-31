@@ -36,7 +36,7 @@ adb shell input tap 865 1866; sleep 7
 for i in $(seq 90); do adb emu geo fix 30.5234 "$(awk "BEGIN{printf \"%.6f\", 50.4501+$i*0.00009}")" 120 10 20 >/dev/null; sleep 1; done
 shot 02-ride
 adb shell input swipe 707 2140 707 2140 1800; sleep 8; shot 03-health-dialog
-tap "Allow all" 3; sleep 1; shot 04-allowed; tap "Allow" 3; sleep 10; shot 05-summary
+tap "Get started" 3; sleep 3; shot 03b-permissions; tap "Allow all" 3; sleep 1; shot 04-allowed; tap "Allow" 3; sleep 10; shot 05-summary
 adb shell input swipe 540 1900 540 500 400; sleep 2; adb shell input swipe 540 1900 540 500 400; sleep 2; shot 06-summary-bottom
 db "after the ride" | tee "$L/health.txt"
 tap "Поділитися"; sleep 4; shot 07-card
@@ -46,10 +46,9 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 tap "Сховати початок і кінець"; sleep 1; tap "Квадрат"; sleep 2; shot 09-square; tap "Поділитися"; sleep 8
 adb pull /data/data/$pkg/cache/velotrek-ride.png "$L/card-square-full.png"
 adb shell input keyevent KEYCODE_BACK; sleep 2; tap "Закрити"; sleep 2; shot 10-closed
-# restart: the mark must survive and nothing may be written twice
-adb shell am force-stop $pkg; adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 15
-tap "Історія"; sleep 3; shot 11-history
-db "after a restart" | tee -a "$L/health.txt"
+# deleting the ride must also remove its Health Connect records
+tap "Видалити поїздку"; sleep 2; shot 11-delete; tap "Видалити" 2 || tap "ВИДАЛИТИ" 2; sleep 6; shot 12-deleted
+db "after deleting the ride" | tee -a "$L/health.txt"
 adb logcat -d > "$L/logcat.txt"; grep -nE "FATAL|ReactNativeJS|HealthConnect" "$L/logcat.txt" | head -30
 file "$L"/card*.png; adb shell pidof $pkg || echo DEAD
 true
