@@ -4,7 +4,7 @@ pkg=com.ch4r1y.velotrek; mkdir -p logs; L=logs
 shot() { adb exec-out screencap -p > "$L/$1.png"; }
 tap() { # text or content-desc, whole match; $2 = tries
   for _ in $(seq "${2:-5}"); do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$L/ui.xml" >/dev/null 2>&1
+    adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tail -1; adb pull /sdcard/ui.xml "$L/ui.xml" >/dev/null 2>&1
     xy=$(python3 -I - "$1" "$L/ui.xml" <<'P'
 import re,sys,xml.etree.ElementTree as E
 for n in E.parse(sys.argv[2]).iter('node'):

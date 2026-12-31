@@ -6,6 +6,8 @@ on:
   push:
     branches: [claude/project-thread-48ozqd]
     paths: ['ci/velotrek-check.txt']
+permissions:
+  contents: write
 jobs:
   android:
     if: ${{ !contains(github.event.head_commit.message, '[ios only]') }}
@@ -36,12 +38,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash ci/velotrek-check-android.sh
-      - uses: actions/upload-artifact@v4
+      - name: Publish logs
         if: always()
-        with: { name: velotrek-check-android, path: logs }
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "velotrek-check-android-${{ github.run_number }}" $(find logs -maxdepth 1 -type f) --target ${{ github.sha }} --prerelease --title "Velotrek check android ${{ github.run_number }}" --notes "Screenshots and logs only"
   ios:
     if: ${{ !contains(github.event.head_commit.message, '[android only]') }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -58,10 +61,11 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -workspace Velotrek.xcworkspace -scheme Velotrek -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=NO ARCHS=$(uname -m) \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > ../../xcodebuild.log 2>&1 || { grep -E "error:|fatal" ../../xcodebuild.log | head -40; tail -30 ../../xcodebuild.log; exit 1; }
       - run: curl -fsSL https://get.maestro.mobile.dev | bash
       - run: bash ci/velotrek-check-ios.sh
-      - uses: actions/upload-artifact@v4
+      - name: Publish logs
         if: always()
-        with: { name: velotrek-check-ios, path: logs }
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "velotrek-check-ios-${{ github.run_number }}" $(find logs -maxdepth 1 -type f) --target ${{ github.sha }} --prerelease --title "Velotrek check ios ${{ github.run_number }}" --notes "Screenshots and logs only"
