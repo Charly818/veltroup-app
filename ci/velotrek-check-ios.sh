@@ -14,6 +14,7 @@ flow start
 xcrun simctl location "$dev" start --speed=10 --interval=1 50.4501,30.5234 50.4651,30.5234
 sleep 100; xcrun simctl io "$dev" screenshot "$L/02-ride.png"
 flow finish
+xcrun simctl spawn "$dev" log show --last 15m --style compact --predicate 'process == "Velotrek" AND (subsystem CONTAINS[c] "health" OR eventMessage CONTAINS[c] "health")' 2>/dev/null | tail -300 > "$L/health-log.txt"
 kill $shots
 find "$L/maestro-start" "$L/maestro-finish" -name "maestro.log" | while read f; do cp "$f" "$L/$(echo "$f" | grep -o "maestro-[a-z]*" | head -1).log"; done
 data=$(xcrun simctl getenv "$dev" SIMULATOR_SHARED_RESOURCES_DIRECTORY)

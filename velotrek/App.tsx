@@ -8,7 +8,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { adPause, initAds } from './src/ads';
 import { kmh, Ride, RideSummary } from './src/geo';
 import { initPremium, isAdFree, premiumCached } from './src/premium';
-import { askOnce, syncFinished, tidyHealth } from './src/healthSync';
+import { saveToHealth, tidyHealth } from './src/healthSync';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { RideDetail } from './src/screens/RideDetail';
 import { RideScreen } from './src/screens/RideScreen';
@@ -88,10 +88,9 @@ function Main() {
       return;
     }
     await clearActive();
-    // вікно дозволу показуємо до підсумку поїздки: два вікна водночас iOS не відкриє
-    if (settings.health && (await askOnce().catch(() => null)) === 'ok') void syncFinished(r);
     setBadges(b);
     setOpenId(r.id);
+    if (settings.health) void saveToHealth(r);
   }
 
   // перемикання вкладок: плавне перетікання

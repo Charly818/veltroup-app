@@ -49,15 +49,21 @@ async function write(r: HealthRide) {
   }
 }
 
-/** Дозвіл після фінішу: на Android питаємо самі лише раз, далі тільки з кнопки чи налаштувань. */
-export async function askOnce(): Promise<Access> {
-  if (await AsyncStorage.getItem(ASKED)) return access();
-  await AsyncStorage.setItem(ASKED, '1');
-  return askAccess();
+/**
+ * Автоматичний запис щойно завершеної поїздки. Підсумок уже відкритий і на дозвіл не чекає:
+ * система може показувати своє вікно із запізненням. Самі питаємо лише раз, далі тільки з кнопки чи налаштувань.
+ */
+export async function saveToHealth(r: HealthRide) {
+  try {
+    let a = await access();
+    if (a === 'denied' && !(await AsyncStorage.getItem(ASKED))) {
+      await AsyncStorage.setItem(ASKED, '1');
+      await new Promise(done => setTimeout(done, 1500)); // вікно підсумку має встигнути відкритися
+      a = await askAccess();
+    }
+    if (a === 'ok') await enqueue(() => write(r));
+  } catch {}
 }
-
-/** Автоматичний запис щойно завершеної поїздки. */
-export const syncFinished = (r: HealthRide) => enqueue(() => write(r)).catch(() => {});
 
 /** Кнопка в поїздці: працює і для старих поїздок. */
 export async function syncByHand(r: HealthRide): Promise<Access> {
