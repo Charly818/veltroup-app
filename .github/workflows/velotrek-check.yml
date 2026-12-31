@@ -24,11 +24,18 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - run: npm ci && npx expo prebuild -p android --no-install
-        working-directory: velotrek
-      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
-        working-directory: velotrek/android
-      - run: cp velotrek/android/app/build/outputs/apk/release/app-release.apk velotrek.apk
+      # line 2 of ci/velotrek-check.txt may name an earlier run's release: its APK is reused when only the script changed
+      - name: Build the APK
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p logs; tag=$(sed -n 2p ci/velotrek-check.txt)
+          if [ -n "$tag" ]; then gh release download "$tag" --pattern velotrek.apk
+          else
+            cd velotrek; npm ci; npx expo prebuild -p android --no-install
+            cd android; ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+            cp app/build/outputs/apk/release/app-release.apk ../../velotrek.apk; cd ../..
+          fi
+          cp velotrek.apk logs/
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

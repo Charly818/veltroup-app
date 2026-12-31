@@ -26,11 +26,13 @@ db() { # rows of the Health Connect database
   done
 }
 adb root; sleep 3; adb wait-for-device
+# a system "Pixel Launcher isn't responding" dialog would swallow the taps
+adb shell settings put global hide_error_dialogs 1; sleep 20
+calm() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; }
 adb install -r velotrek.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$pkg" android.permission.$p; done
-adb shell settings put global hide_error_dialogs 1
 adb emu geo fix 30.5234 50.4501 120 10 0
-adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 25
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 25; calm; sleep 1; tap Wait 1
 adb emu geo fix 30.5234 50.4501 120 10 0; sleep 3; shot 01-idle
 adb shell input tap 865 1866; sleep 7
 for i in $(seq 90); do adb emu geo fix 30.5234 "$(awk "BEGIN{printf \"%.6f\", 50.4501+$i*0.00009}")" 120 10 20 >/dev/null; sleep 1; done
