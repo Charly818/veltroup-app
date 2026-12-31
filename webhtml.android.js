@@ -1,4 +1,5 @@
 import HTML from './html';
+import COACH from './coach';
 
 // The web UI was written for iPhone + Apple Health. On Android the same screens
 // read Health Connect instead, so swap the wording, point the "Open Health"
@@ -48,6 +49,6 @@ const SWAPS = [
 // The tip page sells App Store purchases and promises "no ads", so Android has no way into it.
 const HIDE_TIPS = '<style>#toFund{display:none!important}</style>';
 
-let html = HTML;
+let html = HTML.replace('</body>', () => COACH + '</body>');
 for (const [a, b] of SWAPS) html = html.split(a).join(b);
 export default html.replace('</head>', HIDE_TIPS + '</head>');

@@ -6,6 +6,7 @@ import { WebView } from 'react-native-webview';
 import HTML from './webhtml';
 import { readHealth, watchHealth, openHealth } from './health';
 import { startTips, loadPrices, buyTip, SKUS } from './iap';
+import { shareCard } from './share';
 import { AdArea, initMonetization } from './monetize';
 
 // Widgets and alternate icons are optional extras: load them lazily so a failure
@@ -92,6 +93,10 @@ export default function App() {
         await setIcon(name === 'default' ? null : name);
         call('iconResult', name);
       } catch { call('iconResult', null); }
+      return;
+    }
+    if (msg.startsWith('share:')) {
+      try { await shareCard(msg.slice(6)); call('shareResult', true); } catch { call('shareResult', false); }
       return;
     }
     if (SKUS.includes(msg)) {

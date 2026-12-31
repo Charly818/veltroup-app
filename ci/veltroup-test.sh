@@ -24,6 +24,17 @@ for p in ACTIVE_CALORIES_BURNED BASAL_METABOLIC_RATE TOTAL_CALORIES_BURNED NUTRI
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 25
 adb shell dumpsys package "$pkg" | grep "health.READ" | sort -u | head -20
 shot home; dump; cp "logs/$tag-ui.xml" "logs/$tag-home.xml"
+# Sample data, then the weekly card must reach the system share sheet.
+tapNode 'Show a sample'; sleep 4; shot sample
+read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+for i in $(seq 1 24); do
+  dump; grep -qE 'text="Share my week"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[1-9][0-9]*,[1-9]' "logs/$tag-ui.xml" && break
+  adb shell input swipe $((W/2)) $((H*60/100)) $((W/2)) $((H*42/100)) 500; sleep 1
+done
+tapNode 'Share my week'; sleep 4; shot card
+tapNode 'text="Share"'; sleep 6; shot share-sheet
+adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-share-focus.txt" # chooser: the sheet opened
+adb shell am force-stop "$pkg"; adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 15
 adb shell settings put secure show_ime_with_hard_keyboard 1
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 # Settings opens from the bottom bar; hardware back must return to the home screen, not leave the app.

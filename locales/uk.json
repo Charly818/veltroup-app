@@ -1,6 +1,7 @@
 {
   "ios": {
     "NSHealthShareUsageDescription": "VeltroUp читає енергію, харчування, тренування та вагу, щоб показати ваш баланс калорій.",
-    "NSHealthUpdateUsageDescription": "VeltroUp не записує дані в Health. Дозвіл потрібен лише для сумісності з HealthKit."
+    "NSHealthUpdateUsageDescription": "VeltroUp не записує дані в Health. Дозвіл потрібен лише для сумісності з HealthKit.",
+    "NSPhotoLibraryAddUsageDescription": "VeltroUp збереже картку тижня у Фото, коли ви виберете «Зберегти зображення»."
   }
 }

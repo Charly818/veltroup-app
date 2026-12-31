@@ -9,8 +9,10 @@ const load = (f, scope = {}) => {
   const src = fs.readFileSync(path.join(root, f), 'utf8').replace(/^import .*$/gm, '').replace(/export default/, 'return');
   return new Function(...Object.keys(scope), src)(...Object.values(scope));
 };
-const ios = load('html.js');
-const android = load('webhtml.android.js', { HTML: ios });
+const HTML = load('html.js');
+const COACH = load('coach.js');
+const ios = load('webhtml.js', { HTML, COACH });
+const android = load('webhtml.android.js', { HTML, COACH });
 
 const pad = (n) => String(n).padStart(2, '0');
 const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -137,6 +139,101 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   p = await app(android);
   await apply(p, { [day()]: { r: 1565 }, [day(1)]: { r: 1565 } });
   ok('setup card shows when only the default resting energy exists', await p.locator('.onb').count() === 1);
+
+  // ---- coach.js: targets, real energy use, protein, warning, manual entry, sample, share card ----
+  const last = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => [day(i), f(i)]).filter((x) => x[1] != null));
+  p = await app();
+  await apply(p, { [day()]: { a: 300, r: 900, e: 0, p: 0 }, [day(1)]: { a: 800, r: 1800, e: 0 }, [day(2)]: { a: 500, r: 1800, e: 2000 } });
+  s = await saved(p);
+  ok('a day with zero food is not a logged day', await p.evaluate((k) => bal(k), day(1)) === null && s.eat[day(1)] == null);
+  ok('the week average skips days without food', (await p.locator('.rev .bal').innerText()).includes('300'));
+  p = await app(ios, { store: { lang: 'uk', fit: { [day(1)]: 900 }, rest: { [day(1)]: 1800 }, eat: { [day(1)]: 0 } } });
+  ok('zeros saved by older versions are dropped', await p.evaluate((k) => bal(k), day(1)) === null);
+
+  // empty phone
+  p = await app(); await apply(p, {});
+  ok('an empty phone offers entry and sample, no dashes', await p.locator('#stMan').isVisible() && await p.locator('#lE').isVisible() && await p.locator('.rings').count() === 0);
+  ok('gym records are on for a new install', await p.locator('#home .rec').count() === 1);
+  await p.click('#stSmp');
+  ok('sample is labelled', await p.locator('.smp').isVisible() && await p.locator('.rings').count() === 1);
+  ok('sample shows real energy use', /^\d{4}/.test(await p.locator('.tde .bal').innerText()));
+  ok('sample shows protein after a record', await p.locator('.rprot').count() === 1);
+  await p.click('#home .plan [data-dt=t]');
+  s = await saved(p);
+  ok('sample is never saved', !s || (Object.keys(s.eat).length === 0 && Object.keys(s.wt).length === 0));
+  await apply(p, {});
+  ok('an empty Health refresh keeps the sample open', await p.locator('.smp').count() === 1);
+  await p.click('#smX');
+  ok('closing the sample brings back the empty phone', await p.locator('#stMan').isVisible());
+  await p.click('#stSmp'); await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
+  ok('real data replaces the sample', await p.locator('.smp').count() === 0 && (await saved(p)).eat[day()] === 500);
+
+  // manual entry
+  p = await app(); await apply(p, {});
+  await p.fill('#lE', '650'); await p.fill('#lP', '40'); await p.click('#lAdd');
+  await p.fill('#lE', '350'); await p.fill('#lA', '200'); await p.click('#lAdd');
+  ok('typed food adds up', (await p.locator('.rings').innerText()).includes('1000') && await p.locator('.logc .li').count() === 3);
+  await apply(p, { [day()]: { a: 100, r: 900, e: 500, p: 30 } });
+  ok('typed food is kept next to Health food', await p.evaluate((k) => eatOf(k) === 1500 && macOf(k).p === 70 && fitOf(k) === 100, day()));
+  await p.click('.logc [data-lx="0"]');
+  ok('a typed entry can be removed', await p.evaluate((k) => eatOf(k), day()) === 850);
+  await p.fill('#lE', '12x'); await p.click('#lAdd');
+  ok('a wrong number is not added', await p.evaluate((k) => eatOf(k), day()) === 850);
+
+  // real energy use: 2200 kcal a day while losing 0.05 kg a day = 2200 + 385
+  const use = (over) => ({ lang: 'en', eat: last(29, (i) => (i ? 2200 : null)), wt: last(29, (i) => (i % 2 ? null : 80 + i * 0.05)), fit: last(29, () => 900), rest: last(29, () => 1900), ...over });
+  p = await app(ios, { store: use() });
+  let u = await p.evaluate(() => COACH.realUse());
+  ok('real energy use from weight and food', Math.abs(u.v - 2585) <= 10 && u.watch === 2800, JSON.stringify(u));
+  p = await app(ios, { store: use({ eat: last(6, () => 2200) }) });
+  u = await p.evaluate(() => COACH.realUse());
+  ok('too little food gives no number', u.v === null && u.have[2] === 5 && await p.locator('.tde li').count() === 3, JSON.stringify(u));
+  p = await app(ios, { store: use({ wt: last(29, (i) => (i % 7 ? null : 80 + (i % 2 ? 2.5 : -2.5))) }) });
+  ok('jumping weight gives no number', await p.evaluate(() => COACH.realUse().noise === 1));
+
+  // training and rest days
+  p = await app(ios, { store: use({ preset: 'cut', wk: last(29, (i) => (i && i % 2 ? 1 : 0)) }) });
+  let g = await p.evaluate(() => COACH.target());
+  ok('training day target is higher and the week average holds', !g.on && g.t - g.r === 300 && Math.abs((g.t + g.r) / 2 - g.avg) <= 10 && Math.abs(g.avg - 2085) <= 10, JSON.stringify(g));
+  await apply(p, { [day()]: { a: 100, r: 900, w: 1 } });
+  ok('a workout today switches the day', (await p.evaluate(() => COACH.target())).on);
+  await p.click('.plan [data-dt=r]');
+  ok('the day can be switched by hand', !(await p.evaluate(() => COACH.target())).on);
+  await p.click('#plT'); await p.fill('#plB', '1000'); await p.locator('#plB').blur();
+  g = await p.evaluate(() => COACH.target());
+  ok('the target never goes under the floor', g.r === 1200 && g.t === 1200, JSON.stringify(g));
+
+  // weight and strength
+  const fall = (o) => ({ lang: 'en', wt: last(22, (i) => (i % 3 ? null : 78 + i * 0.12)), rec: { Squat: [{ d: day(30), w: 100, r: 5 }, { d: day(3), w: 90, r: 5 }] }, lay: [{ id: 'rec', on: 1 }], ...o });
+  p = await app(ios, { store: fall() });
+  ok('falling weight and strength give a warning', await p.locator('.card.warn').count() === 1);
+  await p.click('#wX'); await p.reload();
+  ok('the warning can be hidden', await p.locator('.card.warn').count() === 0);
+  p = await app(ios, { store: fall({ rec: { Squat: [{ d: day(30), w: 100, r: 5 }, { d: day(3), w: 102.5, r: 5 }] } }) });
+  ok('no warning while strength holds', await p.locator('.card.warn').count() === 0);
+  p = await app(ios, { store: fall({ wt: last(22, (i) => (i % 3 ? null : 78)) }) });
+  ok('no warning while weight holds', await p.locator('.card.warn').count() === 0);
+
+  // protein after a record
+  p = await app(ios, { store: { lang: 'en', preset: 'maint', wt: { [day()]: 80 }, eat: { [day()]: 1200 }, mac: { [day()]: { p: 70 } }, rec: { Squat: [{ d: day(9), w: 100, r: 5 }] }, lay: [{ id: 'rec', on: 1 }] } });
+  await p.click('#rAddT'); await p.fill('#rW', '105'); await p.fill('#rR', '5'); await p.click('#rSave');
+  ok('a record says how much protein is left', (await p.locator('.rprot').innerText()).includes('60 g') && (await p.locator('.rprot').innerText()).includes('70 of 130'));
+
+  // backup and share card
+  await p.evaluate(() => { S.me = { '2026-01-02': { f: [{ e: 100, p: 5 }], a: 0 } }; S.dt = { '2026-01-02': 't', x: 5 }; navigator.clipboard.writeText = (t) => { window.copied = t; return Promise.resolve(); }; });
+  await p.click('#lgBtn'); await p.click('#lgTabs [data-p=bk]'); await p.click('#exp');
+  const copy2 = await p.evaluate(() => window.copied);
+  p = await app(); await p.evaluate((t) => { navigator.clipboard.readText = () => Promise.resolve(t); }, copy2);
+  await p.click('#lgBtn'); await p.click('#lgTabs [data-p=bk]'); await p.click('#imb'); await p.waitForTimeout(50);
+  s = await saved(p);
+  ok('backup carries typed food and day types', s.me['2026-01-02'].f[0].e === 100 && s.dt['2026-01-02'] === 't' && !s.dt.x);
+  p = await app(ios, { store: use() });
+  await p.click('#shB'); await p.click('#shG');
+  const png = await p.evaluate(() => window.sent.find((m) => m.startsWith('share:')));
+  ok('share sends a PNG to the app', !!png && Buffer.from(png.slice(6), 'base64').subarray(1, 4).toString() === 'PNG' && Buffer.from(png.slice(6), 'base64').readUInt32BE(20) === 1920);
+  ok('hardware back closes the share card', await p.evaluate(() => window.hwBack()) === true && await p.locator('#sheet').count() === 0);
+  const keys = await p.evaluate(() => { const miss = []; Object.keys(I).forEach((l) => Object.keys(I.uk).forEach((k) => { if (/^(st[TPMSH]|sm|pl[A-Z]|w[TWSPX]$|t[KPMLSNW]|c[TEWRDB]$|sh|p[A-Z]|l[EPAOH])/.test(k) && I[l][k] == null) miss.push(l + '.' + k); })); return miss; });
+  ok('new texts exist in every language', keys.length === 0, keys.join());
 
   await browser.close();
   console.log(failed ? `${failed} failed` : 'all passed');
