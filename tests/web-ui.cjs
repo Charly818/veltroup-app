@@ -260,6 +260,25 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   const keys = await p.evaluate(() => { const miss = []; Object.keys(I).forEach((l) => Object.keys(I.uk).forEach((k) => { if (/^(st[TPMSH]|sm|pl[A-Z]|w[TWSPX]$|t[KPMLSNW]|c[TEWRDB]$|sh|p[A-Z]|l[EPAOH]|n[DGPSA]$|a[FWR]$)/.test(k) && I[l][k] == null) miss.push(l + '.' + k); })); return miss; });
   ok('new texts exist in every language', keys.length === 0, keys.join());
 
+  // Natural pauses for the full-screen ad (Android only)
+  const pauses = (q) => q.evaluate(() => window.sent.filter((m) => m === 'pause').length);
+  p = await app(android);
+  await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
+  await go(p, 'prog'); await p.click('#wBtn');
+  ok('no pause when the weight field is empty', await pauses(p) === 0);
+  await p.fill('#wIn', '80.5');
+  ok('no pause while typing', await pauses(p) === 0);
+  await p.click('#wBtn');
+  await p.waitForTimeout(50);
+  ok('saving a weight is a pause', await pauses(p) === 1 && (await saved(p)).wt[day()] === 80.5);
+  await p.evaluate((k) => dayCard(k), day());
+  await p.evaluate(() => document.querySelector('#dayBack').click());
+  ok('closing the day card is a pause', await pauses(p) === 2);
+  p = await app();
+  await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
+  await go(p, 'prog'); await p.fill('#wIn', '80.5'); await p.click('#wBtn'); await p.waitForTimeout(50);
+  ok('iOS reports no pauses', await pauses(p) === 0);
+
   await browser.close();
   console.log(failed ? `${failed} failed` : 'all passed');
   process.exit(failed ? 1 : 0);
