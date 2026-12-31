@@ -12,7 +12,7 @@ flow start
 xcrun simctl location "$dev" start --speed=10 --interval=1 50.4501,30.5234 50.4651,30.5234
 sleep 100; xcrun simctl io "$dev" screenshot "$L/02-ride.png"
 flow finish
-mv ./*.png "$L"/ 2>/dev/null
+mv 0?-*.png "$L"/ 2>/dev/null
 data=$(xcrun simctl getenv "$dev" SIMULATOR_SHARED_RESOURCES_DIRECTORY)
 db="$data/Library/Health/healthdb_secure.sqlite"; ls -la "$data/Library/Health" | head
 {

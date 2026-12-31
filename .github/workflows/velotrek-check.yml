@@ -75,7 +75,11 @@ jobs:
             ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Velotrek.app Velotrek.app.zip
           fi
           cp Velotrek.app.zip logs/; ditto -x -k Velotrek.app.zip app
-      - run: curl -fsSL https://get.maestro.mobile.dev | bash
+      - name: Install Maestro
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o maestro.zip https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip
+          unzip -q maestro.zip -d "$HOME/maestro-cli" && echo "$HOME/maestro-cli/maestro/bin" >> $GITHUB_PATH
+          "$HOME/maestro-cli/maestro/bin/maestro" --version
       - run: bash ci/velotrek-check-ios.sh
       - name: Publish logs
         if: always()
