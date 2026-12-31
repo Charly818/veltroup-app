@@ -5,21 +5,14 @@ appId: com.ch4r1y.velotrek
     commands:
       - launchApp: { stopApp: true }
       - tapOn: { text: "Ask App Not to Track", optional: true }
-      - takeScreenshot: 01-idle
-      - tapOn: { text: ".*СТАРТ.*" }
+      - tapOn: { text: ".*СТАРТ.*", retryTapIfNoChange: false, waitToSettleTimeoutMs: 500 }
 - runFlow:
     when: { true: "${PART == 'finish'}" }
     commands:
       - longPressOn: { text: ".*фініш.*" }
-      - takeScreenshot: 03-after-finish
       - tapOn: { text: "Turn On All", optional: true }
-      - takeScreenshot: 04-health-on
       - tapOn: { text: "Allow", optional: true }
       - extendedWaitUntil: { visible: "Час руху", timeout: 20000, optional: true }
-      - takeScreenshot: 05-summary
       - scrollUntilVisible: { element: "GPX", optional: true }
-      - takeScreenshot: 06-summary-bottom
       - tapOn: { text: "Поділитися" }
-      - takeScreenshot: 07-card
       - tapOn: { text: "Поділитися" }
-      - takeScreenshot: 08-share-sheet

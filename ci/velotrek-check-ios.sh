@@ -8,11 +8,14 @@ xcrun simctl install "$dev" "$app"
 xcrun simctl privacy "$dev" grant location-always $id
 xcrun simctl location "$dev" set 50.4501,30.5234
 flow() { maestro --device "$dev" test ci/velotrek-check-ios.yaml -e PART="$1" --debug-output "$L/maestro-$1" 2>&1 | tail -40; cp "$L/maestro-$1"/.maestro/tests/*/screenshot*.png "$L"/ 2>/dev/null; }
+# pictures every 10 s: Maestro's own takeScreenshot does not finish on the slow Intel runner
+( n=0; while sleep 10; do n=$((n+1)); xcrun simctl io "$dev" screenshot "$L/shot-$(printf %03d $n).png" >/dev/null 2>&1; done ) & shots=$!
 flow start
 xcrun simctl location "$dev" start --speed=10 --interval=1 50.4501,30.5234 50.4651,30.5234
 sleep 100; xcrun simctl io "$dev" screenshot "$L/02-ride.png"
 flow finish
-mv 0?-*.png "$L"/ 2>/dev/null
+kill $shots
+find "$L/maestro-start" "$L/maestro-finish" -name "maestro.log" | while read f; do cp "$f" "$L/$(echo "$f" | grep -o "maestro-[a-z]*" | head -1).log"; done
 data=$(xcrun simctl getenv "$dev" SIMULATOR_SHARED_RESOURCES_DIRECTORY)
 db="$data/Library/Health/healthdb_secure.sqlite"; ls -la "$data/Library/Health" | head
 {
