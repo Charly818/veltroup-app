@@ -30,11 +30,19 @@ export default String.raw`
 .sheet .seg{background:var(--card)}.sheet .seg button.sel{background:var(--bg)}
 .sheet .sho{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.sheet .sw{margin:0;gap:8px}.sheet .sw button{width:32px;height:32px}
 .sheet .sho label{margin:0;display:flex;align-items:center;gap:8px;font-size:14px}.sheet .sho input{width:22px;height:22px;margin:0;accent-color:var(--acc)}
+nav{overflow:visible;align-items:center;gap:2px}
+nav button{padding:7px 2px 6px;font-size:11px;line-height:1.2;min-width:0}nav button span{display:block;margin-top:3px;white-space:nowrap}
+nav #nAdd{flex:none;width:58px;height:58px;margin:-22px 4px 0;padding:0;border-radius:50%!important;background:var(--acc)!important;color:#000;box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 40%,transparent)}
+nav #nAdd svg{transition:transform .25s}nav #nAdd[aria-expanded=true] svg{transform:rotate(45deg)}
+main{padding-bottom:128px}.daysheet{bottom:104px}
+#addBack{position:fixed;inset:0;z-index:3;background:rgba(0,0,0,.45);animation:fade .2s both}
+.addm{position:absolute;left:50%;bottom:calc(112px - env(safe-area-inset-bottom,0px));width:min(300px,calc(100% - 40px));margin-left:calc(min(300px,100% - 40px)/-2);z-index:4;background:var(--card);border-radius:22px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:rise .25s cubic-bezier(.2,.9,.3,1) both}
+.addm button{display:flex;align-items:center;gap:14px;width:100%;font:inherit;font-weight:700;color:var(--ink);background:none;border:0;border-radius:16px;padding:14px;text-align:left;cursor:pointer}.addm button:active{background:var(--bg)}.addm svg{color:var(--acc);flex:none}
 </style>
 <script>
 (function(){
 var T={
-uk:{plan:'Ціль на сьогодні',log:'Записати вручну',tdee:'Реальні витрати',
+uk:{nD:'Сьогодні',nG:'Зал',nP:'Прогрес',nS:'Ще',nA:'Записати',aF:'Їжа',aW:'Вага',aR:'Результат у залі',plan:'Ціль на сьогодні',log:'Записати вручну',tdee:'Реальні витрати',
 stT:'Почни за хвилину',stP:'Запиши, що ти сьогодні з’їв, або подивись застосунок на прикладі. Підключати нічого не треба.',stM:'Записати самому',stS:'Показати приклад',stH:'Підключити дані про здоров’я',
 smT:'Приклад даних',smP:'Це вигадані цифри, щоб показати можливості. Твої власні дані не змінюються.',smX:'Закрити приклад',
 dT:'Тренування',dR:'Відпочинок',kc:'ккал',left:'залишилось',over:'понад ціль',plTR:'Тренування %1 · відпочинок %2 ккал.',plSame:'За тиждень у середньому виходить %.',plAuto:'Записане тренування або рекорд перемикає день автоматично.',
@@ -46,7 +54,7 @@ tNo:'Поки замало даних. Коли всі пункти закрию
 wT:'Вага і сила падають разом',wW:'Вага: % кг за тиждень',wS:'сила: %',wP:'Можливо, ти худнеш зашвидко. Спробуй додати 200–300 ккал на день, їсти більше білка і краще відпочивати.',wX:'Зрозуміло, сховати на тиждень',
 pMore:'Для відновлення з’їж сьогодні ще близько % г білка',pOf:'Уже є %1 з %2 г',pDone:'Білка на сьогодні вже досить',pNoW:'Запиши свою вагу, і тут буде, скільки білка з’їсти після рекорду.',pZero:'Білок за сьогодні ще не записаний. Ціль: % г',
 shB:'Поділитися тижнем',shG:'Поділитися',shS:'Сторіс',shQ:'Квадрат',shW:'Показувати вагу',shF:'Не вдалося поділитися. Спробуй ще раз.',cT:'Мій тиждень',cE:'ккал на день у середньому',cW:'вага за тиждень',cR:'нові рекорди',cD:'тренувальні дні',cB:'Баланс по днях'},
-en:{plan:'Target for today',log:'Add by hand',tdee:'Real energy use',
+en:{nD:'Today',nG:'Gym',nP:'Progress',nS:'More',nA:'Add',aF:'Food',aW:'Weight',aR:'Gym result',plan:'Target for today',log:'Add by hand',tdee:'Real energy use',
 stT:'Start in a minute',stP:'Add what you ate today, or look around with sample data. Nothing needs to be connected.',stM:'Add my own',stS:'Show a sample',stH:'Connect health data',
 smT:'Sample data',smP:'These numbers are made up to show what the app does. Your own data is not changed.',smX:'Close the sample',
 dT:'Training',dR:'Rest',kc:'kcal',left:'left',over:'over target',plTR:'Training %1 · rest %2 kcal.',plSame:'Over a week it averages %.',plAuto:'A logged workout or a gym record switches the day automatically.',
@@ -58,7 +66,7 @@ tNo:'Not enough data yet. Once every line is complete, your true energy use appe
 wT:'Weight and strength are both falling',wW:'Weight: % kg per week',wS:'strength: %',wP:'You may be losing weight too fast. Try adding 200–300 kcal a day, eating more protein and resting more.',wX:'Got it, hide for a week',
 pMore:'To recover, eat about % g more protein today',pOf:'%1 of %2 g so far',pDone:'You already have enough protein today',pNoW:'Log your weight to see how much protein to eat after a record.',pZero:'No protein logged today yet. Target: % g',
 shB:'Share my week',shG:'Share',shS:'Story',shQ:'Square',shW:'Show weight',shF:'Could not share. Please try again.',cT:'My week',cE:'kcal a day on average',cW:'weight this week',cR:'new records',cD:'training days',cB:'Balance by day'},
-pl:{plan:'Cel na dziś',log:'Dodaj ręcznie',tdee:'Rzeczywisty wydatek',
+pl:{nD:'Dziś',nG:'Siłownia',nP:'Postępy',nS:'Więcej',nA:'Dodaj',aF:'Jedzenie',aW:'Waga',aR:'Wynik z siłowni',plan:'Cel na dziś',log:'Dodaj ręcznie',tdee:'Rzeczywisty wydatek',
 stT:'Zacznij w minutę',stP:'Zapisz, co dziś zjadłeś, albo obejrzyj aplikację na przykładowych danych. Nie trzeba niczego podłączać.',stM:'Wpiszę sam',stS:'Pokaż przykład',stH:'Połącz dane zdrowotne',
 smT:'Przykładowe dane',smP:'Te liczby są zmyślone, żeby pokazać możliwości. Twoje dane się nie zmieniają.',smX:'Zamknij przykład',
 dT:'Trening',dR:'Odpoczynek',kc:'kcal',left:'zostało',over:'ponad cel',plTR:'Trening %1 · odpoczynek %2 kcal.',plSame:'Średnio w tygodniu wychodzi %.',plAuto:'Zapisany trening lub rekord przełącza dzień automatycznie.',
@@ -70,7 +78,7 @@ tNo:'Za mało danych. Gdy wszystkie punkty będą gotowe, pojawi się tu Twój p
 wT:'Waga i siła spadają razem',wW:'Waga: % kg na tydzień',wS:'siła: %',wP:'Możliwe, że chudniesz za szybko. Spróbuj dodać 200–300 kcal dziennie, jeść więcej białka i lepiej odpoczywać.',wX:'Rozumiem, ukryj na tydzień',
 pMore:'Dla regeneracji zjedz dziś jeszcze około % g białka',pOf:'Jest już %1 z %2 g',pDone:'Białka na dziś już wystarczy',pNoW:'Zapisz wagę, a zobaczysz, ile białka zjeść po rekordzie.',pZero:'Dziś nie zapisano jeszcze białka. Cel: % g',
 shB:'Udostępnij tydzień',shG:'Udostępnij',shS:'Relacja',shQ:'Kwadrat',shW:'Pokaż wagę',shF:'Nie udało się udostępnić. Spróbuj ponownie.',cT:'Mój tydzień',cE:'kcal dziennie średnio',cW:'waga w tygodniu',cR:'nowe rekordy',cD:'dni treningowe',cB:'Bilans dzienny'},
-de:{plan:'Ziel für heute',log:'Von Hand eintragen',tdee:'Echter Verbrauch',
+de:{nD:'Heute',nG:'Gym',nP:'Verlauf',nS:'Mehr',nA:'Eintragen',aF:'Essen',aW:'Gewicht',aR:'Gym-Ergebnis',plan:'Ziel für heute',log:'Von Hand eintragen',tdee:'Echter Verbrauch',
 stT:'In einer Minute starten',stP:'Trage ein, was du heute gegessen hast, oder sieh dir die App mit Beispieldaten an. Du musst nichts verbinden.',stM:'Selbst eintragen',stS:'Beispiel zeigen',stH:'Gesundheitsdaten verbinden',
 smT:'Beispieldaten',smP:'Diese Zahlen sind erfunden und zeigen, was die App kann. Deine Daten bleiben unverändert.',smX:'Beispiel schließen',
 dT:'Training',dR:'Ruhetag',kc:'kcal',left:'übrig',over:'über dem Ziel',plTR:'Training %1 · Ruhetag %2 kcal.',plSame:'Im Wochenschnitt ergibt das %.',plAuto:'Ein eingetragenes Training oder ein Rekord stellt den Tag automatisch um.',
@@ -82,7 +90,7 @@ tNo:'Noch zu wenig Daten. Sobald alle Punkte erfüllt sind, steht hier dein echt
 wT:'Gewicht und Kraft sinken zusammen',wW:'Gewicht: % kg pro Woche',wS:'Kraft: %',wP:'Vielleicht nimmst du zu schnell ab. Versuche 200–300 kcal mehr am Tag, mehr Eiweiß und mehr Erholung.',wX:'Verstanden, eine Woche ausblenden',
 pMore:'Iss zur Erholung heute noch etwa % g Eiweiß',pOf:'Bisher %1 von %2 g',pDone:'Du hast heute schon genug Eiweiß',pNoW:'Trage dein Gewicht ein, um zu sehen, wie viel Eiweiß du nach einem Rekord brauchst.',pZero:'Heute noch kein Eiweiß eingetragen. Ziel: % g',
 shB:'Woche teilen',shG:'Teilen',shS:'Story',shQ:'Quadrat',shW:'Gewicht zeigen',shF:'Teilen hat nicht geklappt. Versuche es noch einmal.',cT:'Meine Woche',cE:'kcal pro Tag im Schnitt',cW:'Gewicht diese Woche',cR:'neue Rekorde',cD:'Trainingstage',cB:'Bilanz pro Tag'},
-it:{plan:'Obiettivo di oggi',log:'Aggiungi a mano',tdee:'Consumo reale',
+it:{nD:'Oggi',nG:'Palestra',nP:'Progressi',nS:'Altro',nA:'Aggiungi',aF:'Cibo',aW:'Peso',aR:'Risultato in palestra',plan:'Obiettivo di oggi',log:'Aggiungi a mano',tdee:'Consumo reale',
 stT:'Inizia in un minuto',stP:'Scrivi cosa hai mangiato oggi oppure guarda l’app con dati di esempio. Non devi collegare nulla.',stM:'Inserisco io',stS:'Mostra un esempio',stH:'Collega i dati sulla salute',
 smT:'Dati di esempio',smP:'Questi numeri sono inventati per mostrare cosa fa l’app. I tuoi dati non cambiano.',smX:'Chiudi l’esempio',
 dT:'Allenamento',dR:'Riposo',kc:'kcal',left:'rimaste',over:'oltre l’obiettivo',plTR:'Allenamento %1 · riposo %2 kcal.',plSame:'In media settimanale fa %.',plAuto:'Un allenamento o un record registrato cambia il giorno da solo.',
@@ -94,7 +102,7 @@ tNo:'Dati ancora insufficienti. Quando tutte le voci saranno complete, qui appar
 wT:'Peso e forza calano insieme',wW:'Peso: % kg a settimana',wS:'forza: %',wP:'Forse stai dimagrendo troppo in fretta. Prova ad aggiungere 200–300 kcal al giorno, più proteine e più riposo.',wX:'Capito, nascondi per una settimana',
 pMore:'Per recuperare mangia oggi ancora circa % g di proteine',pOf:'Finora %1 di %2 g',pDone:'Oggi hai già abbastanza proteine',pNoW:'Registra il tuo peso per vedere quante proteine mangiare dopo un record.',pZero:'Oggi nessuna proteina registrata. Obiettivo: % g',
 shB:'Condividi la settimana',shG:'Condividi',shS:'Storia',shQ:'Quadrato',shW:'Mostra il peso',shF:'Condivisione non riuscita. Riprova.',cT:'La mia settimana',cE:'kcal al giorno in media',cW:'peso in settimana',cR:'nuovi record',cD:'giorni di allenamento',cB:'Bilancio per giorno'},
-fr:{plan:'Objectif du jour',log:'Ajouter à la main',tdee:'Dépense réelle',
+fr:{nD:'Jour',nG:'Salle',nP:'Progrès',nS:'Plus',nA:'Ajouter',aF:'Repas',aW:'Poids',aR:'Résultat en salle',plan:'Objectif du jour',log:'Ajouter à la main',tdee:'Dépense réelle',
 stT:'Commence en une minute',stP:'Note ce que tu as mangé aujourd’hui ou découvre l’app avec un exemple. Rien à connecter.',stM:'Je note moi-même',stS:'Voir un exemple',stH:'Connecter les données de santé',
 smT:'Données d’exemple',smP:'Ces chiffres sont inventés pour montrer l’app. Tes propres données ne changent pas.',smX:'Fermer l’exemple',
 dT:'Entraînement',dR:'Repos',kc:'kcal',left:'restantes',over:'au-dessus',plTR:'Entraînement %1 · repos %2 kcal.',plSame:'En moyenne sur la semaine : %.',plAuto:'Un entraînement ou un record noté change le jour automatiquement.',
@@ -106,7 +114,7 @@ tNo:'Pas encore assez de données. Quand chaque ligne sera complète, ta vraie d
 wT:'Le poids et la force baissent ensemble',wW:'Poids : % kg par semaine',wS:'force : %',wP:'Tu perds peut-être du poids trop vite. Essaie 200–300 kcal de plus par jour, plus de protéines et de repos.',wX:'Compris, masquer une semaine',
 pMore:'Pour récupérer, mange encore environ % g de protéines aujourd’hui',pOf:'Déjà %1 sur %2 g',pDone:'Tu as déjà assez de protéines aujourd’hui',pNoW:'Note ton poids pour voir combien de protéines manger après un record.',pZero:'Aucune protéine notée aujourd’hui. Objectif : % g',
 shB:'Partager ma semaine',shG:'Partager',shS:'Story',shQ:'Carré',shW:'Afficher le poids',shF:'Partage impossible. Réessaie.',cT:'Ma semaine',cE:'kcal par jour en moyenne',cW:'poids cette semaine',cR:'nouveaux records',cD:'jours d’entraînement',cB:'Bilan par jour'},
-es:{plan:'Objetivo de hoy',log:'Añadir a mano',tdee:'Gasto real',
+es:{nD:'Hoy',nG:'Gym',nP:'Progreso',nS:'Más',nA:'Añadir',aF:'Comida',aW:'Peso',aR:'Resultado del gimnasio',plan:'Objetivo de hoy',log:'Añadir a mano',tdee:'Gasto real',
 stT:'Empieza en un minuto',stP:'Anota lo que has comido hoy o mira la app con datos de ejemplo. No hace falta conectar nada.',stM:'Lo anoto yo',stS:'Ver un ejemplo',stH:'Conectar datos de salud',
 smT:'Datos de ejemplo',smP:'Estas cifras son inventadas para mostrar la app. Tus datos no cambian.',smX:'Cerrar el ejemplo',
 dT:'Entreno',dR:'Descanso',kc:'kcal',left:'quedan',over:'por encima',plTR:'Entreno %1 · descanso %2 kcal.',plSame:'La media semanal es %.',plAuto:'Un entreno o un récord anotado cambia el día automáticamente.',
@@ -118,7 +126,7 @@ tNo:'Aún faltan datos. Cuando todo esté completo, aquí verás tu gasto real.'
 wT:'El peso y la fuerza bajan a la vez',wW:'Peso: % kg por semana',wS:'fuerza: %',wP:'Quizá estás adelgazando demasiado rápido. Prueba a sumar 200–300 kcal al día, más proteínas y más descanso.',wX:'Entendido, ocultar una semana',
 pMore:'Para recuperarte, come hoy unos % g más de proteínas',pOf:'Llevas %1 de %2 g',pDone:'Hoy ya tienes suficientes proteínas',pNoW:'Anota tu peso para ver cuántas proteínas comer tras un récord.',pZero:'Hoy aún no hay proteínas anotadas. Objetivo: % g',
 shB:'Compartir mi semana',shG:'Compartir',shS:'Historia',shQ:'Cuadrado',shW:'Mostrar peso',shF:'No se pudo compartir. Inténtalo de nuevo.',cT:'Mi semana',cE:'kcal al día de media',cW:'peso esta semana',cR:'nuevos récords',cD:'días de entreno',cB:'Balance por día'},
-pt:{plan:'Meta de hoje',log:'Adicionar à mão',tdee:'Gasto real',
+pt:{nD:'Hoje',nG:'Ginásio',nP:'Progresso',nS:'Mais',nA:'Adicionar',aF:'Comida',aW:'Peso',aR:'Resultado do ginásio',plan:'Meta de hoje',log:'Adicionar à mão',tdee:'Gasto real',
 stT:'Começa num minuto',stP:'Regista o que comeste hoje ou vê a app com dados de exemplo. Não precisas de ligar nada.',stM:'Registo eu',stS:'Ver um exemplo',stH:'Ligar dados de saúde',
 smT:'Dados de exemplo',smP:'Estes números são inventados para mostrar a app. Os teus dados não mudam.',smX:'Fechar o exemplo',
 dT:'Treino',dR:'Descanso',kc:'kcal',left:'restantes',over:'acima da meta',plTR:'Treino %1 · descanso %2 kcal.',plSame:'A média semanal é %.',plAuto:'Um treino ou recorde registado muda o dia automaticamente.',
@@ -208,10 +216,14 @@ var g=protGoal(),mc=macOf(ago(0)),p=mc&&mc.p||0,s;if(!g)s='<b>'+tx('pNoW')+'</b>
 return h.replace(/<button type="button" class="radd" id="rAddT">/,function(x){return(h.indexOf('class="rnew"')<0?'<div class="rnew">'+tx('rNew')+'</div>':'')+'<div class="rprot">'+s+'</div>'+x})};
 var _rev=B.review;B.review=function(){return _rev().replace(/<\/div>$/,'<button type="button" class="shb" id="shB">'+tx('shB')+'</button></div>')};
 // On an empty phone show the start card and the entry forms, not a column of dashes.
-['rings','plan','week','review','stats','cons','tdee'].forEach(function(id){var f=B[id];B[id]=function(){return fresh()?'':f()}});
+// Each block lives on one of three screens; Settings still decides its order and whether it is shown.
+var VIEW='day',GROUP={rings:'day',plan:'day',log:'day',rec:'gym',week:'prog',review:'prog',weight:'prog',tdee:'prog',cons:'prog',stats:'prog'};
+function shown(id){return fresh()?{day:['log','weight'],gym:['rec'],prog:['weight']}[VIEW].indexOf(id)>=0:GROUP[id]===VIEW}
+Object.keys(GROUP).forEach(function(id){var f=B[id];B[id]=function(){return shown(id)?f():''}});
 
 var _home=home;home=function(){_home();var H=$('home'),c=document.createElement('div');
 if(SMP){c.className='card smp';c.innerHTML='<b>'+tx('smT')+'</b><p class="hint">'+tx('smP')+'</p><button type="button" class="btn alt" id="smX">'+tx('smX')+'</button>';H.insertBefore(c,H.firstChild);return}
+if(VIEW!=='day'){var on=H.querySelector('.onb');if(on)on.remove();return}
 var w=falling();if(w){c.className='card warn';c.innerHTML='<h3>'+tx('wT')+'</h3><p><b>'+t1('wW',sgn(w.w))+' · '+t1('wS',sgn(w.s,0)+'%')+'</b></p><p>'+tx('wP')+'</p><button type="button" class="lnk" id="wX">'+tx('wX')+'</button>';H.insertBefore(c,H.firstChild)}};
 function numIn(id,max){var i=$(id);if(!i)return 0;i.style.borderColor='';var s=i.value.trim().replace(',','.');if(!s)return 0;var v=/^\d+(\.\d*)?$/.test(s)?Math.round(parseFloat(s)):NaN;if(v>=0&&v<=max)return v;i.style.borderColor='#FF6B8B';return null}
 $('home').addEventListener('click',function(e){var t=e.target,q,k;
@@ -224,7 +236,7 @@ if(q=t.closest('[data-lx]')){k=ago(LD);var m=S.me[k];if(!m)return;if(q.dataset.l
 if(t.id==='lAdd'){var en=numIn('lE',15000),p=numIn('lP',1000),a=numIn('lA',10000);if(en==null||p==null||a==null)return;if(!en&&!p&&!a){$('lE').style.borderColor='#FF6B8B';return}
 k=ago(LD);var d=S.me[k]||(S.me[k]={f:[],a:0});if(en||p)d.f.push({e:en,p:p});if(a)d.a=a;LO=true;save();home();return}
 if(t.id==='wX'){S.wsn=ago(0);save();home();return}
-if(t.id==='stMan'){S.lay.forEach(function(b){if(b.id==='log')b.on=1});LO=true;save();layout();home();var f=$('lE');if(f){$('logc').scrollIntoView({block:'center'});f.focus()}return}
+if(t.id==='stMan'){addTo('food');return}
 if(t.id==='stSmp'){sampleOn();return}
 if(t.id==='smX'){sampleOff();return}
 if(t.id==='shB')shareOpen()});
@@ -245,7 +257,7 @@ var t=ago(0),h=clamp(new Date().getHours()/24,.35,1);S.wk[t]=1;S.rest[t]=Math.ro
 var X=S.lang==='uk'?['Жим лежачи','Присід','Станова тяга']:['Bench press','Squat','Deadlift'];
 S.rec[X[0]]=[[44,75,6],[30,77.5,5],[16,80,4],[0,80,6]].map(re);S.rec[X[1]]=[[42,95,6],[25,100,5],[4,105,5]].map(re);S.rec[X[2]]=[[39,120,5],[18,125,5],[9,127.5,4]].map(re);S.recSel=X[0];
 function re(x){return{d:ago(x[0]),w:x[1],r:x[2]}}
-LD=0;LO=PO=false;prDraw();home();document.querySelector('main').scrollTop=0}
+LD=0;LO=PO=false;prDraw();go('day')}
 function sampleOff(){if(!SMP)return;KEYS.forEach(function(k){S[k]=SMP[k]});SMP=null;LD=0;LO=PO=false;if(LAST){var D=LAST;LAST=null;_ha(D)}prDraw();home()}
 var _ha=window.healthApply;if(_ha)window.healthApply=function(D){if(!SMP)return _ha(D);LAST=D;
 // Real numbers arrived while the sample was open: show those instead.
@@ -298,6 +310,30 @@ $('shW').onchange=function(){SH.w=$('shW').checked;up()}}
 function shareClose(){var d=$('sheet');if(d)d.remove()}
 window.shareResult=function(ok){var m=$('shM');if(m&&!ok){m.textContent=tx('shF');m.hidden=false}};
 var _bk=hwBack;hwBack=function(){if($('sheet')){shareClose();return true}return _bk()};
-layout();home()})();
+
+// ---- bottom bar --------------------------------------------------------------------------------
+var nav=document.querySelector('nav'),NB={day:'n1',gym:'nG',prog:'nP'};
+function ico(p,z){return '<svg viewBox="0 0 24 24" width="'+(z||24)+'" height="'+(z||24)+'" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+var IC={day:'<path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/>',gym:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',prog:'<path d="M4 19V5M4 19h16"/><path d="M7.5 14.5l4-4 3 2.5 5-6"/>',set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>',add:'<path d="M12 5v14M5 12h14"/>',food:'<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21v-8M17 13c-2 0-2.500-2-2.500-4.500S15.500 3 17 3z"/>',kg:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 10a5 5 0 0 1 8 0M12 10l1.500-2"/>'};
+['nG','nAdd','nP'].forEach(function(id){var b=document.createElement('button');b.id=id;b.type='button';nav.insertBefore(b,$('n2'));b.setAttribute(id==='nAdd'?'aria-expanded':'aria-current','false')});
+function bar2(){[['n1','day','nD'],['nG','gym','nG'],['nP','prog','nP'],['n2','set','nS']].forEach(function(x){$(x[0]).innerHTML=ico(IC[x[1]])+'<span></span>';$(x[0]).lastChild.textContent=tx(x[2]);$(x[0]).setAttribute('aria-label',tx(x[2]))});$('nAdd').innerHTML=ico(IC.add,28);$('nAdd').setAttribute('aria-label',tx('nA'))}
+function gymTab(){var on=S.lay.some(function(b){return b.id==='rec'&&b.on});$('nG').hidden=!on;if(!on&&VIEW==='gym')VIEW='day'}
+var _tab=tab;tab=function(k){addMenu(false);gymTab();TABS.home[1]=NB[VIEW];Object.keys(NB).forEach(function(v){$(NB[v]).setAttribute('aria-current','false')});_tab(k)};
+function go(v){VIEW=v;home();tab('home');document.querySelector('main').scrollTop=0}
+$('n1').onclick=function(){go('day')};$('nG').onclick=function(){go('gym')};$('nP').onclick=function(){go('prog')};
+function addMenu(on){var m=$('addM');if(!on){if(m){m.remove();$('addBack').remove();$('nAdd').setAttribute('aria-expanded','false')}return}
+if(m)return;m=document.createElement('div');m.id='addM';m.className='addm';m.innerHTML=[['food','food','aF'],['weight','kg','aW'],['gym','gym','aR']].map(function(x){return '<button type="button" data-add="'+x[0]+'">'+ico(IC[x[1]])+tx(x[2])+'</button>'}).join('');
+var b=document.createElement('div');b.id='addBack';b.onclick=function(){addMenu(false)};nav.parentNode.insertBefore(b,nav);nav.parentNode.insertBefore(m,nav);$('nAdd').setAttribute('aria-expanded','true');
+m.onclick=function(e){var q=e.target.closest('[data-add]');if(q)addTo(q.dataset.add)}}
+$('nAdd').onclick=function(){addMenu(!$('addM'))};
+// Opens the right screen with the field ready to type in; a hidden block is switched back on.
+function addTo(w){var id={food:'log',weight:'weight',gym:'rec'}[w],off=S.lay.filter(function(b){return b.id===id&&!b.on})[0];if(off){off.on=1;save();applyLang()}
+if(w==='food'){LO=true;LD=0}go({food:'day',weight:'prog',gym:'gym'}[w]);
+if(w==='gym'&&$('rpDone'))$('rpDone').click();if(w==='gym'&&$('rpCancel'))$('rpCancel').click();if(w==='gym'&&$('rAddT'))$('rAddT').click();
+var f=$({food:'lE',weight:'wIn',gym:'rEx'}[w]);if(f){f.scrollIntoView({block:'center'});f.focus()}}
+var _bk2=hwBack;hwBack=function(){if($('addM')){addMenu(false);return true}if(_bk2())return true;if(VIEW!=='day'){go('day');return true}return false};
+var _al=applyLang;applyLang=function(){_al.apply(this,arguments);bar2();gymTab()};
+$('lay').addEventListener('click',function(){setTimeout(gymTab,0)});if($('recOn'))$('recOn').addEventListener('change',function(){setTimeout(gymTab,0)});
+window.COACH.go=go;bar2();gymTab();layout();go('day')})();
 </script>
 `;

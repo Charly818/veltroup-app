@@ -37,18 +37,21 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   }
   const apply = (p, d) => p.evaluate((x) => window.healthApply(x), d);
   const type = async (p, sel, v) => { await p.evaluate((q) => { document.querySelector(q).value = ''; }, sel); await p.focus(sel); await p.keyboard.type(v); };
+  const go = (p, v) => p.evaluate((x) => COACH.go(x), v); // day | gym | prog
   const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('fit1')));
 
   let p = await app();
   await p.click('#n2'); await p.check('#recOn'); await p.reload();
+  await go(p, 'gym'); 
   ok('gym records block stays on after relaunch', await p.locator('#home .rec').count() === 1);
 
   p = await app();
   await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
-  await p.fill('#wIn', '80.5');
+  await go(p, 'prog'); await p.fill('#wIn', '80.5');
   await apply(p, { [day()]: { a: 120, r: 910, e: 500 } });
   ok('health refresh keeps a half-typed weight', await p.locator('#wIn').inputValue() === '80.5');
   await p.click('#wBtn');
+  await go(p, 'day'); 
   ok('refreshed numbers show after saving', (await p.locator('.rings').innerText()).includes('1030'));
 
   p = await app();
@@ -59,7 +62,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
 
   p = await app();
   await apply(p, { [day()]: { m: 81, e: 1 } });
-  await p.fill('#wIn', '80.5'); await p.click('#wBtn');
+  await go(p, 'prog'); await p.fill('#wIn', '80.5'); await p.click('#wBtn');
   await apply(p, { [day()]: { m: 81, e: 1 } });
   ok('manual weight is not overwritten by the older health value', (await saved(p)).wt[day()] === 80.5);
   await apply(p, { [day()]: { m: 80.2, e: 1 } });
@@ -67,7 +70,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
 
   p = await app();
   await apply(p, { [day()]: { m: 81, e: 1 }, [day(1)]: { m: 82, e: 1 } });
-  await type(p, '#wIn', '80,5'); await p.click('#wBtn');
+  await go(p, 'prog'); await type(p, '#wIn', '80,5'); await p.click('#wBtn');
   ok('weight accepts a decimal comma', (await saved(p)).wt[day()] === 80.5);
   await p.click('#gTog'); await p.fill('#gIn', '75'); await p.click('#gBtn');
   await p.click('#gTog'); await type(p, '#gIn', '7'); await p.click('#gBtn');
@@ -96,13 +99,14 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   await p.click('#lgBtn'); await p.click('#lgTabs [data-p=bk]'); await p.click('#imb'); await p.waitForTimeout(50);
   s = await saved(p);
   ok('backup carries gym records, plans and the full-day option', !!s.rec.Squat && s.plans.length === 1 && s.proj === 1);
+  await go(p, 'gym'); 
   ok('restored records are visible at once', await p.locator('#home .rec').count() === 1);
   await p.evaluate(() => { window.bad = JSON.stringify({ fit: {}, rec: [], plans: 5, lay: [{ id: 'nope', on: 1 }], preset: 'zzz' }); navigator.clipboard.readText = () => Promise.resolve(window.bad); });
   await p.click('#imb'); await p.waitForTimeout(50); await p.reload();
   ok('a damaged backup does not break the app', p.errors.length === 0 && await p.locator('#home .rings').count() === 1, p.errors.join());
 
   p = await app(ios, { store: { lang: 'uk', plans: [{ n: 'Old', x: [] }], planSel: 0, lay: [{ id: 'rec', on: 1 }] } });
-  await p.click('[data-rpe]'); await p.fill('#rpName', 'Нова'); await p.fill('#rpAdd', 'Присід'); await p.click('#rpAddB');
+  await go(p, 'gym'); await p.click('[data-rpe]'); await p.fill('#rpName', 'Нова'); await p.fill('#rpAdd', 'Присід'); await p.click('#rpAddB');
   ok('plan name survives adding an exercise', await p.locator('#rpName').inputValue() === 'Нова');
 
   for (const [locale, want] of [['en-US', 'en'], ['de-DE', 'de'], ['uk-UA', 'uk'], ['ja-JP', 'en'], ['pt-BR', 'pt']]) {
@@ -146,6 +150,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   await apply(p, { [day()]: { a: 300, r: 900, e: 0, p: 0 }, [day(1)]: { a: 800, r: 1800, e: 0 }, [day(2)]: { a: 500, r: 1800, e: 2000 } });
   s = await saved(p);
   ok('a day with zero food is not a logged day', await p.evaluate((k) => bal(k), day(1)) === null && s.eat[day(1)] == null);
+  await go(p, 'prog'); 
   ok('the week average skips days without food', (await p.locator('.rev .bal').innerText()).includes('300'));
   p = await app(ios, { store: { lang: 'uk', fit: { [day(1)]: 900 }, rest: { [day(1)]: 1800 }, eat: { [day(1)]: 0 } } });
   ok('zeros saved by older versions are dropped', await p.evaluate((k) => bal(k), day(1)) === null);
@@ -153,12 +158,15 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   // empty phone
   p = await app(); await apply(p, {});
   ok('an empty phone offers entry and sample, no dashes', await p.locator('#stMan').isVisible() && await p.locator('#lE').isVisible() && await p.locator('.rings').count() === 0);
+  await go(p, 'gym'); 
   ok('gym records are on for a new install', await p.locator('#home .rec').count() === 1);
-  await p.click('#stSmp');
+  await go(p, 'day'); await p.click('#stSmp');
   ok('sample is labelled', await p.locator('.smp').isVisible() && await p.locator('.rings').count() === 1);
+  await go(p, 'prog'); 
   ok('sample shows real energy use', /^\d{4}/.test(await p.locator('.tde .bal').innerText()));
+  await go(p, 'gym'); 
   ok('sample shows protein after a record', await p.locator('.rprot').count() === 1);
-  await p.click('#home .plan [data-dt=t]');
+  await go(p, 'day'); await p.click('#home .plan [data-dt=t]');
   s = await saved(p);
   ok('sample is never saved', !s || (Object.keys(s.eat).length === 0 && Object.keys(s.wt).length === 0));
   await apply(p, {});
@@ -187,6 +195,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   ok('real energy use from weight and food', Math.abs(u.v - 2585) <= 10 && u.watch === 2800, JSON.stringify(u));
   p = await app(ios, { store: use({ eat: last(6, () => 2200) }) });
   u = await p.evaluate(() => COACH.realUse());
+  await go(p, 'prog'); 
   ok('too little food gives no number', u.v === null && u.have[2] === 5 && await p.locator('.tde li').count() === 3, JSON.stringify(u));
   p = await app(ios, { store: use({ wt: last(29, (i) => (i % 7 ? null : 80 + (i % 2 ? 2.5 : -2.5))) }) });
   ok('jumping weight gives no number', await p.evaluate(() => COACH.realUse().noise === 1));
@@ -216,7 +225,7 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
 
   // protein after a record
   p = await app(ios, { store: { lang: 'en', preset: 'maint', wt: { [day()]: 80 }, eat: { [day()]: 1200 }, mac: { [day()]: { p: 70 } }, rec: { Squat: [{ d: day(9), w: 100, r: 5 }] }, lay: [{ id: 'rec', on: 1 }] } });
-  await p.click('#rAddT'); await p.fill('#rW', '105'); await p.fill('#rR', '5'); await p.click('#rSave');
+  await go(p, 'gym'); await p.click('#rAddT'); await p.fill('#rW', '105'); await p.fill('#rR', '5'); await p.click('#rSave');
   ok('a record says how much protein is left', (await p.locator('.rprot').innerText()).includes('60 g') && (await p.locator('.rprot').innerText()).includes('70 of 130'));
 
   // backup and share card
@@ -228,11 +237,27 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   s = await saved(p);
   ok('backup carries typed food and day types', s.me['2026-01-02'].f[0].e === 100 && s.dt['2026-01-02'] === 't' && !s.dt.x);
   p = await app(ios, { store: use() });
-  await p.click('#shB'); await p.click('#shG');
+  await go(p, 'prog'); await p.click('#shB'); await p.click('#shG');
   const png = await p.evaluate(() => window.sent.find((m) => m.startsWith('share:')));
   ok('share sends a PNG to the app', !!png && Buffer.from(png.slice(6), 'base64').subarray(1, 4).toString() === 'PNG' && Buffer.from(png.slice(6), 'base64').readUInt32BE(20) === 1920);
   ok('hardware back closes the share card', await p.evaluate(() => window.hwBack()) === true && await p.locator('#sheet').count() === 0);
-  const keys = await p.evaluate(() => { const miss = []; Object.keys(I).forEach((l) => Object.keys(I.uk).forEach((k) => { if (/^(st[TPMSH]|sm|pl[A-Z]|w[TWSPX]$|t[KPMLSNW]|c[TEWRDB]$|sh|p[A-Z]|l[EPAOH])/.test(k) && I[l][k] == null) miss.push(l + '.' + k); })); return miss; });
+  // bottom bar
+  p = await app(); await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
+  await p.click('#nP');
+  ok('progress tab shows only its blocks', await p.locator('.card.wt').count() === 1 && await p.locator('.rings').count() === 0 && await p.getAttribute('#nP', 'aria-current') === 'true' && await p.getAttribute('#n1', 'aria-current') === 'false');
+  await p.click('#n2');
+  ok('settings takes the mark from the tab', await p.getAttribute('#nP', 'aria-current') === 'false' && await p.getAttribute('#n2', 'aria-current') === 'true');
+  ok('hardware back returns to the same tab, then to today', await p.evaluate(() => [hwBack(), !!document.querySelector('.card.wt'), hwBack(), !!document.querySelector('.rings'), hwBack()].join()) === 'true,true,true,true,false');
+  for (const [w, f] of [['food', 'lE'], ['weight', 'wIn'], ['gym', 'rEx']]) {
+    await p.click('#nAdd'); await p.click(`[data-add=${w}]`);
+    ok(`plus opens ${w} ready to type`, await p.evaluate(() => document.activeElement.id) === f && await p.locator('#addM').count() === 0);
+  }
+  await p.click('#nAdd'); await p.evaluate(() => hwBack());
+  ok('hardware back closes the plus menu', await p.locator('#addM').count() === 0);
+  await p.click('#n2'); await p.uncheck('#recOn'); await p.waitForTimeout(20);
+  ok('the gym tab goes away with its block', !(await p.locator('#nG').isVisible()));
+
+  const keys = await p.evaluate(() => { const miss = []; Object.keys(I).forEach((l) => Object.keys(I.uk).forEach((k) => { if (/^(st[TPMSH]|sm|pl[A-Z]|w[TWSPX]$|t[KPMLSNW]|c[TEWRDB]$|sh|p[A-Z]|l[EPAOH]|n[DGPSA]$|a[FWR]$)/.test(k) && I[l][k] == null) miss.push(l + '.' + k); })); return miss; });
   ok('new texts exist in every language', keys.length === 0, keys.join());
 
   await browser.close();

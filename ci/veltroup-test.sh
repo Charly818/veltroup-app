@@ -26,6 +26,7 @@ adb shell dumpsys package "$pkg" | grep "health.READ" | sort -u | head -20
 shot home; dump; cp "logs/$tag-ui.xml" "logs/$tag-home.xml"
 # Sample data, then the weekly card must reach the system share sheet.
 tapNode 'Show a sample'; sleep 4; shot sample
+tapNode '"Progress"'; sleep 3; shot progress
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 for i in $(seq 1 24); do
   dump; grep -qE 'text="Share my week"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[1-9][0-9]*,[1-9]' "logs/$tag-ui.xml" && break
@@ -38,7 +39,7 @@ adb shell am force-stop "$pkg"; adb shell monkey -p "$pkg" -c android.intent.cat
 adb shell settings put secure show_ime_with_hard_keyboard 1
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 # Settings opens from the bottom bar; hardware back must return to the home screen, not leave the app.
-adb shell input tap $((W*72/100)) $((H*727/1000)); sleep 3; shot settings
+tapNode '"More"' last; sleep 3; shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 3; shot after-back
 adb shell dumpsys window | grep mCurrentFocus
 # Scroll until the weight field sits in the lower half, where the keyboard would cover it.
