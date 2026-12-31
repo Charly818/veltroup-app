@@ -29,8 +29,17 @@ jobs:
       - run: npm ci
       - name: Xcode 26 timeout on slow runners
         run: echo "FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT=120" >> $GITHUB_ENV
-      - name: Build (local on this Mac, uses EAS credentials)
+      - name: Prepare signing (HealthKit profile)
+        run: |
+          node scripts/prepare-ios-signing.mjs signing
+          node -e "const f=require('fs'),e=JSON.parse(f.readFileSync('eas.json'));e.build.production.credentialsSource='local';f.writeFileSync('eas.json',JSON.stringify(e,null,2))"
+      - name: Build (local on this Mac)
         run: npx -y eas-cli@latest build -p ios --profile production --local --non-interactive --output app.ipa
+      - name: The app is signed with HealthKit
+        run: |
+          rm -rf /tmp/ipa && unzip -q app.ipa -d /tmp/ipa
+          codesign -d --entitlements - --xml /tmp/ipa/Payload/*.app 2>/dev/null | plutil -p - | tee /tmp/ent.txt
+          grep -q com.apple.developer.healthkit /tmp/ent.txt
       - name: Submit to TestFlight (only when ascAppId is set)
         run: |
           if ! grep -q ascAppId eas.json; then echo "No ascAppId yet, skipping submit"; exit 0; fi
@@ -41,3 +50,6 @@ jobs:
           name: velotrek-ipa
           path: velotrek/app.ipa
           if-no-files-found: ignore
+      - name: Remove signing files
+        if: always()
+        run: rm -rf signing credentials.json
