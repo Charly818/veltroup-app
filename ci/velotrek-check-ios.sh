@@ -1,13 +1,13 @@
 #!/bin/bash
 # Velotrek on the simulator: fake ride -> Apple Health workout -> share picture.
-export PATH="$PATH:$HOME/.maestro/bin" MAESTRO_CLI_NO_ANALYTICS=1; mkdir -p logs; L=$PWD/logs
-app=$(find velotrek/ios/build/Build/Products -maxdepth 2 -name 'Velotrek.app' | head -1); id=com.ch4r1y.velotrek
+export PATH="$PATH:$HOME/.maestro/bin" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=600000; mkdir -p logs; L=$PWD/logs
+app=app/Velotrek.app; id=com.ch4r1y.velotrek
 dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r,l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if 'iPhone' in d['name'] and 'Pro' in d['name']][-1])")
 xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
 xcrun simctl install "$dev" "$app"
 xcrun simctl privacy "$dev" grant location-always $id
 xcrun simctl location "$dev" set 50.4501,30.5234
-flow() { maestro --device "$dev" test ci/velotrek-check-ios.yaml -e PART="$1" --debug-output "$L/maestro-$1" 2>&1 | tail -40; }
+flow() { maestro --device "$dev" test ci/velotrek-check-ios.yaml -e PART="$1" --debug-output "$L/maestro-$1" 2>&1 | tail -40; cp "$L/maestro-$1"/.maestro/tests/*/screenshot*.png "$L"/ 2>/dev/null; }
 flow start
 xcrun simctl location "$dev" start --speed=10 --interval=1 50.4501,30.5234 50.4651,30.5234
 sleep 100; xcrun simctl io "$dev" screenshot "$L/02-ride.png"
