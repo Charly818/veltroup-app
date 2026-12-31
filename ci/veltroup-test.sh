@@ -5,7 +5,8 @@ shot() { adb exec-out screencap -p > "logs/$tag-$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "logs/$tag-ui.xml" >/dev/null 2>&1; }
 # tapNode <regex> [first|last]: tap the centre of a node whose XML matches
 tapNode() {
-  dump
+  # The WebView tree can be empty in the first dump after a start, so try a few times.
+  for try in 1 2 3 4 5; do dump; grep -qE -- "$1" "logs/$tag-ui.xml" && break; sleep 3; done
   b=$(python3 - "$1" "${2:-first}" "logs/$tag-ui.xml" <<'PY'
 import re,sys
 x=open(sys.argv[3],encoding='utf-8').read(); hit=[]
@@ -43,13 +44,14 @@ done
 tapNode 'Share my week'; sleep 4; shot card
 tapNode 'text="Share"'; sleep 6; shot share-sheet
 adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-share-focus.txt" # chooser: the sheet opened
+adb shell input keyevent KEYCODE_BACK; sleep 2 # close the chooser
 adb shell am force-stop "$pkg"; adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 30
 adb shell settings put secure show_ime_with_hard_keyboard 1
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 # Settings opens from the bottom bar; hardware back must return to the home screen, not leave the app.
 tapNode '"More"' last; sleep 3; shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 3; shot after-back
-adb shell dumpsys window | grep mCurrentFocus
+echo "after back from settings:"; adb shell dumpsys window | grep mCurrentFocus
 # Scroll until the weight field sits in the lower half, where the keyboard would cover it.
 for i in $(seq 1 16); do
   dump
