@@ -29,13 +29,21 @@ tapNode 'Show a sample'; sleep 4; shot sample
 tapNode '"Progress"'; sleep 3; shot progress
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 for i in $(seq 1 24); do
-  dump; grep -qE 'text="Share my week"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[1-9][0-9]*,[1-9]' "logs/$tag-ui.xml" && break
-  adb shell input swipe $((W/2)) $((H*60/100)) $((W/2)) $((H*42/100)) 500; sleep 1
+  dump
+  # On screen and clear of the bottom bar (a node below the fold has inverted bounds).
+  python3 - "logs/$tag-ui.xml" $((H*60/100)) <<'PY' && break
+import re,sys
+for n in re.findall(r'<node [^>]*text="Share my week"[^>]*>',open(sys.argv[1],encoding='utf-8').read()):
+    x1,y1,x2,y2=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())
+    if y2>y1 and y2<int(sys.argv[2]): sys.exit(0)
+sys.exit(1)
+PY
+  adb shell input swipe $((W/2)) $((H*55/100)) $((W/2)) $((H*35/100)) 500; sleep 1
 done
 tapNode 'Share my week'; sleep 4; shot card
 tapNode 'text="Share"'; sleep 6; shot share-sheet
 adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-share-focus.txt" # chooser: the sheet opened
-adb shell am force-stop "$pkg"; adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 15
+adb shell am force-stop "$pkg"; adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 30
 adb shell settings put secure show_ime_with_hard_keyboard 1
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 # Settings opens from the bottom bar; hardware back must return to the home screen, not leave the app.
