@@ -57,9 +57,9 @@ export async function saveToHealth(r: HealthRide) {
   try {
     let a = await access();
     if (a === 'denied' && !(await AsyncStorage.getItem(ASKED))) {
-      await AsyncStorage.setItem(ASKED, '1');
       await new Promise(done => setTimeout(done, 1500)); // вікно підсумку має встигнути відкритися
-      a = await askAccess();
+      a = await askAccess(); // якщо вікно не відкрилося (помилка), спитаємо після наступної поїздки
+      await AsyncStorage.setItem(ASKED, '1');
     }
     if (a === 'ok') await enqueue(() => write(r));
   } catch {}
