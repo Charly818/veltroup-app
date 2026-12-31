@@ -2,7 +2,7 @@
   "expo": {
     "name": "Velotrek",
     "slug": "velotrek",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -27,7 +27,11 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.WRITE_DISTANCE",
+        "android.permission.health.WRITE_TOTAL_CALORIES_BURNED",
+        "android.permission.health.READ_EXERCISE"
       ],
       "package": "com.ch4r1y.velotrek"
     },
@@ -81,6 +85,23 @@
           "groupIdentifier": "group.com.ch4r1y.velotrek",
           "frequentUpdates": true,
           "widgets": []
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Velotrek перевіряє, чи поїздку вже записав Apple Watch або інша програма, щоб не додати її двічі.",
+          "NSHealthUpdateUsageDescription": "Velotrek записує ваші поїздки у «Здоров’я» як велотренування: час, дистанцію й калорії.",
+          "background": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ]
     ],

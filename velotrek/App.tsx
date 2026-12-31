@@ -8,6 +8,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { adPause, initAds } from './src/ads';
 import { kmh, Ride, RideSummary } from './src/geo';
 import { initPremium, isAdFree, premiumCached } from './src/premium';
+import { saveToHealth, tidyHealth } from './src/healthSync';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { RideDetail } from './src/screens/RideDetail';
 import { RideScreen } from './src/screens/RideScreen';
@@ -44,6 +45,7 @@ function Main() {
     reload();
     loadSettings().then(s => { setSettings(s); setTrackerSettings(s); });
     void migrateRides();
+    void tidyHealth();
     return onRidesChanged(reload);
   }, [reload]);
 
@@ -88,6 +90,7 @@ function Main() {
     await clearActive();
     setBadges(b);
     setOpenId(r.id);
+    if (settings.health) void saveToHealth(r);
   }
 
   // перемикання вкладок: плавне перетікання

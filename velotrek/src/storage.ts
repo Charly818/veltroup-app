@@ -10,10 +10,11 @@ export type MapTheme = MapThemeName;
 export type UserMarker = 'arrow' | 'dot';
 export type Settings = {
   weight: number; autoPause: boolean; splitAlerts: boolean; mapTheme: MapTheme; userMarker: UserMarker;
-  liveActivity: boolean;
+  liveActivity: boolean; health: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   weight: 75, autoPause: true, splitAlerts: true, mapTheme: 'dark', userMarker: 'arrow', liveActivity: true,
+  health: true,
 };
 
 type Listener = () => void;

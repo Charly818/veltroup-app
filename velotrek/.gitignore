@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# iOS signing files made in CI
+/signing/
+/credentials.json

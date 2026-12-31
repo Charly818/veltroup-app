@@ -11,11 +11,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { AdBanner } from '../components/AdBanner';
 import { useEnter } from '../components/anim';
+import { ShareSheet } from '../components/ShareSheet';
 import { StatTile } from '../components/StatTile';
 import { SpeedTrack } from '../components/Track';
 import { fmtDate, fmtDuration, fmtKm, haversine, kmh, Ride, rideTitle, toGpx } from '../geo';
+import { HEALTH } from '../health';
+import { forgetRide, syncByHand, useHealthMark } from '../healthSync';
 import { deleteRide, getRide, MapTheme } from '../storage';
 import { C, mapThemeProps, num, R } from '../theme';
+import { healthAlert } from './HistoryScreen';
 
 type Props = { id: string | null; badges?: string[]; onClose: () => void; mapTheme: MapTheme };
 
@@ -61,11 +65,14 @@ function Content({ ride, badges, onClose, mapTheme }: {
   const coords = useMemo(() => ride.points.map(p => ({ latitude: p.lat, longitude: p.lon })), [ride]);
   const avg = ride.movingMs > 0 ? kmh(ride.distance / (ride.movingMs / 1000)) : 0;
 
+  const [card, setCard] = useState(false);
+  const mark = useHealthMark(ride.id);
+
   const fit = () => map.current?.fitToCoordinates(coords, {
     edgePadding: { top: 60 + top, bottom: 40, left: 40, right: 40 }, animated: true,
   });
 
-  async function share() {
+  async function shareGpx() {
     try {
       const name = `velotrek-${new Date(ride.startedAt).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.gpx`;
       const f = new File(Paths.cache, name);
@@ -79,11 +86,12 @@ function Content({ ride, badges, onClose, mapTheme }: {
   }
 
   function remove() {
-    Alert.alert('Видалити поїздку?', 'Цю дію не можна скасувати.', [
+    Alert.alert('Видалити поїздку?', mark && mark !== 'other'
+      ? `Вона зникне і ${HEALTH.from}. Цю дію не можна скасувати.` : 'Цю дію не можна скасувати.', [
       { text: 'Скасувати', style: 'cancel' },
       {
         text: 'Видалити', style: 'destructive',
-        onPress: async () => { await deleteRide(ride.id); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); onClose(); },
+        onPress: async () => { await deleteRide(ride.id); forgetRide(ride.id).catch(() => {}); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); onClose(); },
       },
     ]);
   }
@@ -141,17 +149,54 @@ function Content({ ride, badges, onClose, mapTheme }: {
         <SpeedChart ride={ride} />
         <Splits ride={ride} />
 
+        <HealthRow ride={ride} />
+
         <View style={styles.actions}>
-          <Pressable style={[styles.action, { backgroundColor: C.accent }]} onPress={share}>
-            <Ionicons name="share-outline" size={18} color="#0A0B0D" />
-            <Text style={[styles.actionText, { color: '#0A0B0D' }]}>Поділитися GPX</Text>
+          <Pressable style={[styles.action, { backgroundColor: C.accent }]} onPress={() => setCard(true)}>
+            <Ionicons name="image-outline" size={18} color="#0A0B0D" />
+            <Text style={[styles.actionText, { color: '#0A0B0D' }]}>Поділитися</Text>
           </Pressable>
-          <Pressable style={[styles.action, { backgroundColor: 'rgba(255,77,94,0.14)', flex: 0, paddingHorizontal: 18 }]} onPress={remove}>
+          <Pressable style={[styles.action, { backgroundColor: 'rgba(255,255,255,0.08)', flex: 0, paddingHorizontal: 18 }]}
+            onPress={shareGpx} accessibilityLabel="Файл GPX">
+            <Text style={[styles.actionText, { color: C.text }]}>GPX</Text>
+          </Pressable>
+          <Pressable style={[styles.action, { backgroundColor: 'rgba(255,77,94,0.14)', flex: 0, paddingHorizontal: 18 }]} onPress={remove}
+            accessibilityLabel="Видалити поїздку">
             <Ionicons name="trash-outline" size={18} color={C.danger} />
           </Pressable>
         </View>
       </View>
+      <ShareSheet ride={ride} visible={card} onClose={() => setCard(false)} />
     </ScrollView>
+  );
+}
+
+/** Чи записана поїздка в «Здоров'я» / Health Connect; незаписану можна додати дотиком. */
+function HealthRow({ ride }: { ride: Ride }) {
+  const mark = useHealthMark(ride.id);
+  const [busy, setBusy] = useState(false);
+  const done = mark === 'saved' || mark === 'other';
+  async function save() {
+    setBusy(true);
+    try {
+      const a = await syncByHand(ride);
+      if (a !== 'ok') healthAlert(a);
+    } catch (e) {
+      Alert.alert(`Не вдалося записати в ${HEALTH.into}`, String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Pressable style={[styles.card, styles.health]} disabled={done || busy} onPress={save}>
+      <Ionicons name={done ? 'heart' : 'heart-outline'} size={18} color={C.danger} />
+      <Text style={styles.healthText}>
+        {mark === 'saved' ? `Записано в ${HEALTH.into}`
+          : mark === 'other' ? `Уже є в ${HEALTH.inside}: записала інша програма` : `Записати в ${HEALTH.into}`}
+      </Text>
+      {busy ? <ActivityIndicator color={C.muted} />
+        : <Ionicons name={done ? 'checkmark' : 'add'} size={18} color={done ? C.accent : C.muted} />}
+    </Pressable>
   );
 }
 
@@ -319,6 +364,8 @@ const styles = StyleSheet.create({
   splitTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.05)', overflow: 'hidden' },
   splitBar: { height: 10, borderRadius: 5 },
   splitVal: { color: C.text, fontSize: 13, fontWeight: '700', width: 100, textAlign: 'right', ...num },
+  health: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  healthText: { flex: 1, color: C.text, fontSize: 14, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
   action: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: R.md },
   actionText: { fontSize: 16, fontWeight: '800' },

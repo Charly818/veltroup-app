@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AdBanner } from '../components/AdBanner';
 import { useEnter, useTweenNumber } from '../components/anim';
@@ -9,6 +9,7 @@ import { Paywall } from '../components/Paywall';
 import { useAdFree } from '../premium';
 import { RouteThumb } from '../components/Track';
 import { fmtDate, fmtDuration, kmh, rideTitle, RideSummary } from '../geo';
+import { askAccess, HEALTH, openHealth } from '../health';
 import { Settings } from '../storage';
 import { C, num, R } from '../theme';
 import { plural } from './RideScreen';
@@ -31,6 +32,13 @@ export function HistoryScreen({ rides, settings, onSettings, onOpen, bottomInset
   const [adH, setAdH] = useState(0);
   const [paywall, setPaywall] = useState(false);
   const closePaywall = useCallback(() => setPaywall(false), []);
+
+  async function toggleHealth(on: boolean) {
+    onSettings({ ...settings, health: on });
+    if (!on) return;
+    const a = await askAccess().catch(() => 'unavailable' as const);
+    if (a !== 'ok') healthAlert(a);
+  }
 
   const today = startOfDay(Date.now());
   const stats = useMemo(() => {
@@ -124,6 +132,15 @@ export function HistoryScreen({ rides, settings, onSettings, onOpen, bottomInset
           </>
         )}
         <View style={styles.sep} />
+        <View style={styles.setRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.setTitle}>{HEALTH.name}</Text>
+            <Text style={styles.setSub}>Кожна поїздка записується в {HEALTH.into} як велотренування</Text>
+          </View>
+          <Switch value={settings.health} trackColor={{ true: C.accent }} accessibilityLabel={HEALTH.name}
+            onValueChange={toggleHealth} />
+        </View>
+        <View style={styles.sep} />
         <Text style={styles.setTitle}>Тема карти</Text>
         <Segmented value={settings.mapTheme} onChange={v => onSettings({ ...settings, mapTheme: v })}
           options={Platform.OS === 'android'
@@ -154,6 +171,15 @@ export function HistoryScreen({ rides, settings, onSettings, onOpen, bottomInset
       <Paywall visible={paywall} onClose={closePaywall} />
     </View>
   );
+}
+
+/** Пояснює, чому поїздка не записується в «Здоров'я» / Health Connect. */
+export function healthAlert(a: 'denied' | 'unavailable') {
+  if (a === 'unavailable') { Alert.alert(`${HEALTH.name} недоступний на цьому телефоні`); return; }
+  Alert.alert(`Немає дозволу на запис у ${HEALTH.into}`, HEALTH.help, [
+    { text: 'Не зараз', style: 'cancel' },
+    { text: 'Відкрити', onPress: openHealth },
+  ]);
 }
 
 function Total({ label, value, color, delay }: { label: string; value: number; color: string; delay: number }) {

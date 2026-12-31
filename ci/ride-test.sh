@@ -11,6 +11,8 @@ ride() { # $1 = seconds
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$pkg" android.permission.$p; done
 # a system "app isn't responding" dialog (e.g. Pixel Launcher) would swallow the taps
 adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+# health permission granted up front: its dialog would cover the ride summary
+for p in WRITE_EXERCISE WRITE_DISTANCE WRITE_TOTAL_CALORIES_BURNED READ_EXERCISE; do adb shell pm grant "$pkg" android.permission.health.$p; done
 adb shell am force-stop "$pkg"; adb logcat -c
 adb emu geo fix 30.5234 50.4501 120 10 0
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 20
