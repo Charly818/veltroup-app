@@ -13,7 +13,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "CFBundleAllowMixedLocalizations": true
+        "CFBundleAllowMixedLocalizations": true,
+        "NSPhotoLibraryAddUsageDescription": "VeltroUp saves your weekly card to Photos when you choose Save Image."
       }
     },
     "plugins": [
@@ -37,10 +38,9 @@
         }
       ],
       [
-        "react-native-google-mobile-ads",
+        "./plugins/ads-android-only",
         {
-          "androidAppId": "ca-app-pub-3354814507685952~3455282705",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+          "androidAppId": "ca-app-pub-3354814507685952~3455282705"
         }
       ],
       [

@@ -5,7 +5,8 @@ shot() { adb exec-out screencap -p > "logs/$tag-$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "logs/$tag-ui.xml" >/dev/null 2>&1; }
 # tapNode <regex> [first|last]: tap the centre of a node whose XML matches
 tapNode() {
-  dump
+  # The WebView tree can be empty in the first dump after a start, so try a few times.
+  for try in 1 2 3 4 5; do dump; grep -qE -- "$1" "logs/$tag-ui.xml" && break; sleep 3; done
   b=$(python3 - "$1" "${2:-first}" "logs/$tag-ui.xml" <<'PY'
 import re,sys
 x=open(sys.argv[3],encoding='utf-8').read(); hit=[]
@@ -24,12 +25,33 @@ for p in ACTIVE_CALORIES_BURNED BASAL_METABOLIC_RATE TOTAL_CALORIES_BURNED NUTRI
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 25
 adb shell dumpsys package "$pkg" | grep "health.READ" | sort -u | head -20
 shot home; dump; cp "logs/$tag-ui.xml" "logs/$tag-home.xml"
+# Sample data, then the weekly card must reach the system share sheet.
+tapNode 'Show a sample'; sleep 4; shot sample
+tapNode '"Progress"'; sleep 3; shot progress
+read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+for i in $(seq 1 24); do
+  dump
+  # On screen and clear of the bottom bar (a node below the fold has inverted bounds).
+  python3 - "logs/$tag-ui.xml" $((H*60/100)) <<'PY' && break
+import re,sys
+for n in re.findall(r'<node [^>]*text="Share my week"[^>]*>',open(sys.argv[1],encoding='utf-8').read()):
+    x1,y1,x2,y2=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())
+    if y2>y1 and y2<int(sys.argv[2]): sys.exit(0)
+sys.exit(1)
+PY
+  adb shell input swipe $((W/2)) $((H*55/100)) $((W/2)) $((H*35/100)) 500; sleep 1
+done
+tapNode 'Share my week'; sleep 4; shot card
+tapNode 'text="Share"'; sleep 6; shot share-sheet
+adb shell dumpsys window | grep mCurrentFocus | tee "logs/$tag-share-focus.txt" # chooser: the sheet opened
+adb shell input keyevent KEYCODE_BACK; sleep 2 # close the chooser
+adb shell am force-stop "$pkg"; adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 30
 adb shell settings put secure show_ime_with_hard_keyboard 1
 read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 # Settings opens from the bottom bar; hardware back must return to the home screen, not leave the app.
-adb shell input tap $((W*72/100)) $((H*727/1000)); sleep 3; shot settings
+tapNode '"More"' last; sleep 3; shot settings
 adb shell input keyevent KEYCODE_BACK; sleep 3; shot after-back
-adb shell dumpsys window | grep mCurrentFocus
+echo "after back from settings:"; adb shell dumpsys window | grep mCurrentFocus
 # Scroll until the weight field sits in the lower half, where the keyboard would cover it.
 for i in $(seq 1 16); do
   dump

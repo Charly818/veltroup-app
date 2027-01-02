@@ -6,6 +6,10 @@ on:
         description: veltroup | shiftbook | velotrek
         required: true
         default: veltroup
+      test_ads:
+        description: "1 = Google test video ads (emulator check only, never upload to Play)"
+        required: false
+        default: ''
   push:
     branches: [claude/project-thread-ff7d5a]
     paths-ignore: ['velotrek/**', '**.md']
@@ -21,6 +25,7 @@ jobs:
         app: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.app)) || fromJSON('["veltroup","shiftbook"]') }}
     env:
       APP: ${{ matrix.app }}
+      EXPO_PUBLIC_TEST_ADS: ${{ inputs.test_ads }}
     steps:
       - uses: actions/checkout@v4
       - name: Check signing secrets
@@ -72,4 +77,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$APP-play-${{ github.run_number }}
+          [ "$EXPO_PUBLIC_TEST_ADS" = 1 ] && tag=$APP-testads-${{ github.run_number }}
           gh release create "$tag" "$NAME-play.aab" --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease --title "$NAME Google Play ${{ github.run_number }}" --notes "Signed AAB for Google Play (upload key)."
