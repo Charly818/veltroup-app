@@ -222,9 +222,11 @@ function shown(id){return fresh()?{day:['log','weight'],gym:['rec'],prog:['weigh
 Object.keys(GROUP).forEach(function(id){var f=B[id];B[id]=function(){return shown(id)?f():''}});
 
 var _home=home;home=function(){_home();var H=$('home'),c=document.createElement('div');
-if(SMP){c.className='card smp';c.innerHTML='<b>'+tx('smT')+'</b><p class="hint">'+tx('smP')+'</p><button type="button" class="btn alt" id="smX">'+tx('smX')+'</button>';H.insertBefore(c,H.firstChild);return}
+if(SMP){c.className='card smp';c.innerHTML='<b>'+tx('smT')+'</b><p class="hint">'+tx('smP')+'</p><button type="button" class="btn alt" id="smX">'+tx('smX')+'</button>';H.insertBefore(c,H.firstChild);if(VIEW==='day')warn(H,c.nextSibling);return}
 if(VIEW!=='day'){var on=H.querySelector('.onb');if(on)on.remove();return}
-var w=falling();if(w){c.className='card warn';c.innerHTML='<h3>'+tx('wT')+'</h3><p><b>'+t1('wW',sgn(w.w))+' · '+t1('wS',sgn(w.s,0)+'%')+'</b></p><p>'+tx('wP')+'</p><button type="button" class="lnk" id="wX">'+tx('wX')+'</button>';H.insertBefore(c,H.firstChild)}};
+warn(H,H.firstChild)};
+// Shown above the other blocks of the Today screen, in the sample too.
+function warn(H,at){var w=falling();if(w){var c=document.createElement('div');c.className='card warn';c.innerHTML='<h3>'+tx('wT')+'</h3><p><b>'+t1('wW',sgn(w.w))+' · '+t1('wS',sgn(w.s,0)+'%')+'</b></p><p>'+tx('wP')+'</p><button type="button" class="lnk" id="wX">'+tx('wX')+'</button>';H.insertBefore(c,at)}}
 function numIn(id,max){var i=$(id);if(!i)return 0;i.style.borderColor='';var s=i.value.trim().replace(',','.');if(!s)return 0;var v=/^\d+(\.\d*)?$/.test(s)?Math.round(parseFloat(s)):NaN;if(v>=0&&v<=max)return v;i.style.borderColor='#FF6B8B';return null}
 $('home').addEventListener('click',function(e){var t=e.target,q,k;
 if(q=t.closest('[data-dt]')){k=ago(0);delete S.dt[k];if(isTrain(k)!==(q.dataset.dt==='t'))S.dt[k]=q.dataset.dt;save();home();return}
@@ -248,14 +250,16 @@ var KEYS=['fit','eat','wk','mac','rest','wt','rec','recSel','plans','planSel','m
 var _save=save;save=function(){if(!SMP)return _save();try{localStorage.setItem('fit1',JSON.stringify(Object.assign({},S,SMP)))}catch(e){}};
 function sampleOn(){if(SMP)return;SMP={};KEYS.forEach(function(k){SMP[k]=S[k]});
 var ru=function(i){var v=Math.sin(i*12.9898+4.1)*43758.5453;return v-Math.floor(v)};
+// One story on every screen: eating too little for a month, so weight and the big lifts fall together,
+// while one lighter exercise still gets a record today.
 KEYS.forEach(function(k){S[k]=k==='plans'?[]:k==='planSel'?-1:k==='recSel'||k==='wsn'?'':k==='base'?0:k==='cyc'?300:k==='goal'?74:k==='preset'?'cut':{}});
 for(var i=0;i<98;i++){var k=ago(i),wd=ad(new Date(),-i).getDay(),tr=[1,3,5].indexOf(wd)>=0&&ru(i)>.12;
-S.rest[k]=Math.round(1760+ru(i+200)*60);S.fit[k]=Math.round((tr?920:640)+ru(i+300)*180);S.eat[k]=Math.round((tr?2260:1980)+ru(i+400)*260);S.wk[k]=tr?1:0;
-S.mac[k]={p:Math.round(125+ru(i+500)*30),f:Math.round(62+ru(i+600)*18),c:Math.round(205+ru(i+700)*50),k:Math.round(22+ru(i+800)*10)};
-if(i%2===0)S.wt[k]=Math.round((78.6+i*.055+(ru(i+900)-.5)*.7)*10)/10}
-var t=ago(0),h=clamp(new Date().getHours()/24,.35,1);S.wk[t]=1;S.rest[t]=Math.round(1780*h);S.fit[t]=Math.round(900*h);S.eat[t]=1420;S.mac[t]={p:88,f:47,c:158,k:17};
-var X=S.lang==='uk'?['Жим лежачи','Присід','Станова тяга']:['Bench press','Squat','Deadlift'];
-S.rec[X[0]]=[[44,75,6],[30,77.5,5],[16,80,4],[0,80,6]].map(re);S.rec[X[1]]=[[42,95,6],[25,100,5],[4,105,5]].map(re);S.rec[X[2]]=[[39,120,5],[18,125,5],[9,127.5,4]].map(re);S.recSel=X[0];
+S.rest[k]=Math.round(1760+ru(i+200)*60);S.fit[k]=Math.round((tr?920:640)+ru(i+300)*180);S.eat[k]=Math.round((tr?2230:1950)+ru(i+400)*200)-(i<30?420:0);S.wk[k]=tr?1:0;
+S.mac[k]={p:Math.round(125+ru(i+500)*30),f:Math.round(62+ru(i+600)*18),c:Math.round(205+ru(i+700)*50)-(i<30?105:0),k:Math.round(22+ru(i+800)*10)};
+if(i%2===0)S.wt[k]=Math.round((78.2+Math.min(i,30)*.11+Math.max(i-30,0)*.04+(ru(i+900)-.5)*.6)*10)/10}
+var t=ago(0),h=clamp(new Date().getHours()/24,.35,1);S.wk[t]=1;S.rest[t]=Math.round(1780*h);S.fit[t]=Math.round(900*h);S.eat[t]=1290;S.mac[t]={p:88,f:42,c:140,k:15};
+var X=S.lang==='uk'?['Жим лежачи','Присід','Станова тяга','Тяга верхнього блоку']:['Bench press','Squat','Deadlift','Lat pulldown'];
+S.rec[X[0]]=[[44,80,6],[30,82.5,5],[16,80,5],[4,77.5,4]].map(re);S.rec[X[1]]=[[42,105,6],[25,107.5,5],[6,102.5,4]].map(re);S.rec[X[2]]=[[39,130,5],[20,130,5],[8,125,4]].map(re);S.rec[X[3]]=[[37,55,8],[19,57.5,8],[0,60,8]].map(re);S.recSel=X[3];
 function re(x){return{d:ago(x[0]),w:x[1],r:x[2]}}
 LD=0;LO=PO=false;prDraw();go('day')}
 function sampleOff(){if(!SMP)return;KEYS.forEach(function(k){S[k]=SMP[k]});SMP=null;LD=0;LO=PO=false;if(LAST){var D=LAST;LAST=null;_ha(D)}prDraw();home()}

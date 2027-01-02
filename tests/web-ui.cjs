@@ -162,7 +162,9 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   ok('gym records are on for a new install', await p.locator('#home .rec').count() === 1);
   await go(p, 'day'); await p.click('#stSmp');
   ok('sample is labelled', await p.locator('.smp').isVisible() && await p.locator('.rings').count() === 1);
+  ok('sample shows the weight and strength warning under its label', await p.locator('#home > .smp + .card.warn').count() === 1);
   await go(p, 'prog'); 
+  ok('the warning stays on the Today screen', await p.locator('.card.warn').count() === 0);
   ok('sample shows real energy use', /^\d{4}/.test(await p.locator('.tde .bal').innerText()));
   await go(p, 'gym'); 
   ok('sample shows protein after a record', await p.locator('.rprot').count() === 1);
@@ -171,8 +173,10 @@ const ok = (name, cond, extra = '') => { if (!cond) failed++; console.log(`${con
   ok('sample is never saved', !s || (Object.keys(s.eat).length === 0 && Object.keys(s.wt).length === 0));
   await apply(p, {});
   ok('an empty Health refresh keeps the sample open', await p.locator('.smp').count() === 1);
+  await p.click('#wX');
+  ok('the warning in the sample can be hidden', await p.locator('.card.warn').count() === 0 && !(await saved(p)).wsn);
   await p.click('#smX');
-  ok('closing the sample brings back the empty phone', await p.locator('#stMan').isVisible());
+  ok('closing the sample brings back the empty phone', await p.locator('#stMan').isVisible() && await p.locator('.card.warn').count() === 0);
   await p.click('#stSmp'); await apply(p, { [day()]: { a: 100, r: 900, e: 500 } });
   ok('real data replaces the sample', await p.locator('.smp').count() === 0 && (await saved(p)).eat[day()] === 500);
 

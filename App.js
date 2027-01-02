@@ -9,16 +9,6 @@ import { startTips, loadPrices, buyTip, SKUS } from './iap';
 import { shareCard } from './share';
 import { AdArea, adPause, initMonetization } from './monetize';
 
-// Widgets and alternate icons are optional extras: load them lazily so a failure
-// in either native module can never stop the main screen from showing.
-// Temporarily switched off while the launch crash is investigated (full version saved separately).
-function getWidgets() {
-  return [];
-}
-async function setIcon() {
-  throw new Error('alternate icons are disabled in this build');
-}
-let lastError = '';
 // Android draws under the status and navigation bars; keep the web UI between them.
 // iOS keeps its original full-screen layout (the page handles its own safe areas).
 const ANDROID = Platform.OS === 'android';
@@ -78,24 +68,6 @@ export default function App() {
     if (msg === 'exit') { BackHandler.exitApp(); return; }
     if (msg.startsWith('theme:')) { setTheme(msg.slice(6) === 'light' ? 'light' : 'dark'); return; }
     if (msg.startsWith('err:')) { setErr(msg.slice(4)); return; }
-    if (msg.startsWith('w:')) {
-      // Summary for the home-screen widgets.
-      try {
-        const data = JSON.parse(msg.slice(2));
-        for (const w of getWidgets()) {
-          try { w.updateSnapshot(data); } catch (e) { lastError = 'widget update: ' + String(e?.message || e); }
-        }
-      } catch {}
-      return;
-    }
-    if (msg.startsWith('icon:')) {
-      const name = msg.slice(5);
-      try {
-        await setIcon(name === 'default' ? null : name);
-        call('iconResult', name);
-      } catch { call('iconResult', null); }
-      return;
-    }
     if (msg.startsWith('share:')) {
       try { await shareCard(msg.slice(6)); call('shareResult', true); } catch { call('shareResult', false); }
       return;
@@ -137,7 +109,7 @@ export default function App() {
       <AdArea />
       {__DEV__ && err ? (
         <Text selectable onPress={() => setErr('')} style={{ position: 'absolute', left: 16, right: 16, bottom: 110, color: '#FF6B8B', backgroundColor: '#1C1C1E', padding: 12, borderRadius: 12, fontSize: 12 }}>
-          {err + (lastError ? '\n' + lastError : '')}
+          {err}
         </Text>
       ) : null}
     </Shell>
